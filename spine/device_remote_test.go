@@ -3,6 +3,7 @@ package spine
 import (
 	"encoding/json"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/evcc-io/spine-go/api"
@@ -614,6 +615,21 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_KeepsFeatureData() {
 
 	assert.Nil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeLoadControl, model.RoleTypeServer))
 	assert.NotNil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer))
+}
+
+func (s *DeviceRemoteSuite) Test_FeatureByEntityTypeAndRole_ConcurrentAddEntity() {
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			s.remoteDevice.AddEntity(NewEntityRemote(s.remoteDevice, model.EntityTypeTypeEVSE, []model.AddressEntityType{model.AddressEntityType(i + 10)}))
+		}
+	}()
+	for i := 0; i < 1000; i++ {
+		_ = s.remoteDevice.FeatureByEntityTypeAndRole(s.remoteEntity, model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
+	}
+	wg.Wait()
 }
 
 // detailed discovery data missing mandatory elements must not panic
