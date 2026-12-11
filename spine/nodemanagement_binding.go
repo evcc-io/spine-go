@@ -1,7 +1,9 @@
 package spine
 
 import (
+	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
@@ -53,6 +55,10 @@ func (r *NodeManagement) handleMsgBindingData(message *api.Message) error {
 func (r *NodeManagement) handleMsgBindingRequestCall(message *api.Message, data *model.NodeManagementBindingRequestCallType) error {
 	switch message.CmdClassifier {
 	case model.CmdClassifierTypeCall:
+		if req := data.BindingRequest; req == nil || req.ClientAddress == nil || req.ServerAddress == nil {
+			return errors.New("nodemanagement.handleBindingRequestCall: bindingRequest, clientAddress and serverAddress are required")
+		}
+
 		bindingMgr := r.Device().BindingManager()
 
 		createData := r.createBindingAddMissingDeviceAddresses(message, data.BindingRequest)
@@ -67,9 +73,19 @@ func (r *NodeManagement) handleMsgBindingRequestCall(message *api.Message, data 
 func (r *NodeManagement) handleMsgBindingDeleteCall(message *api.Message, data *model.NodeManagementBindingDeleteCallType) error {
 	switch message.CmdClassifier {
 	case model.CmdClassifierTypeCall:
+		if req := data.BindingDelete; req == nil || req.ClientAddress == nil || req.ServerAddress == nil {
+			return errors.New("nodemanagement.handleBindingDeleteCall: bindingDelete, clientAddress and serverAddress are required")
+		}
+
 		bindingMgr := r.Device().BindingManager()
 
 		deleteData := r.deleteBindingAddMissingDeviceAddresses(message, data.BindingDelete)
+
+		// the sender must be one of the two parties, see SPINE protocol spec 7.3.4
+		sender := message.DeviceRemote.Address()
+		if !reflect.DeepEqual(deleteData.ClientAddress.Device, sender) && !reflect.DeepEqual(deleteData.ServerAddress.Device, sender) {
+			return errors.New("nodemanagement.handleBindingDeleteCall: sender is neither client nor server of the binding")
+		}
 
 		return bindingMgr.RemoveBinding(message.FeatureRemote.Device(), *deleteData)
 
@@ -97,9 +113,9 @@ func (r *NodeManagement) createBindingAddMissingDeviceAddresses(message *api.Mes
 // adds potentially missing device addresses to the binding data according to SPINE protocol spec 7.3.4
 func (r *NodeManagement) deleteBindingAddMissingDeviceAddresses(message *api.Message, data *model.BindingManagementDeleteCallType) *model.BindingManagementDeleteCallType {
 	if data.ClientAddress.Device == nil && data.ServerAddress.Device == nil {
-		// if both are missing, then client has to be the recipient, and server the sender
-		data.ClientAddress.Device = r.Device().Address()
-		data.ServerAddress.Device = message.DeviceRemote.Address()
+		// if both are missing, then client has to be the sender, and server the recipient
+		data.ClientAddress.Device = message.DeviceRemote.Address()
+		data.ServerAddress.Device = r.Device().Address()
 	} else if data.ClientAddress.Device == nil {
 		// only the recipient address may be missing
 		data.ClientAddress.Device = r.Device().Address()

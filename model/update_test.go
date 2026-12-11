@@ -81,6 +81,32 @@ func TestUpdateList_NewAndChangedItem(t *testing.T) {
 	assert.Equal(t, expectedResult, result)
 }
 
+func TestUpdateList_ItemWithSomeIdentifiers(t *testing.T) {
+	existingData := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(10)},
+		{MeasurementId: util.Ptr(MeasurementIdType(2)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(20)},
+	}
+
+	// valueType omitted: update the entry with measurementId 2 only
+	newData := []MeasurementDataType{{MeasurementId: util.Ptr(MeasurementIdType(2)), Value: NewScaledNumberType(25)}}
+	expectedResult := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(10)},
+		{MeasurementId: util.Ptr(MeasurementIdType(2)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(25)},
+	}
+
+	result, success := UpdateList(false, existingData, newData, nil, nil, nil)
+	assert.True(t, success)
+	assert.Equal(t, expectedResult, result)
+
+	// no matching entry: added as a new entry
+	newData = []MeasurementDataType{{MeasurementId: util.Ptr(MeasurementIdType(3)), Value: NewScaledNumberType(30)}}
+
+	result, success = UpdateList(false, existingData, newData, nil, nil, nil)
+	assert.True(t, success)
+	assert.Len(t, result, 3)
+	assert.Equal(t, newData[0], result[2])
+}
+
 func TestUpdateList_ItemWithNoIdentifier(t *testing.T) {
 	existingData := []TestUpdateData{{Id: util.Ptr(uint(1)), DataItem: util.Ptr(int(1))}, {Id: util.Ptr(uint(2)), DataItem: util.Ptr(int(2))}}
 	newData := []TestUpdateData{{DataItem: util.Ptr(int(3))}}
@@ -93,13 +119,47 @@ func TestUpdateList_ItemWithNoIdentifier(t *testing.T) {
 	assert.True(t, boolV)
 	assert.Equal(t, expectedResult, result)
 
-	expectedResult = []TestUpdateData{{Id: util.Ptr(uint(1)), DataItem: util.Ptr(int(3))}, {Id: util.Ptr(uint(2)), DataItem: util.Ptr(int(3))}}
+	expectedResult = []TestUpdateData{{Id: util.Ptr(uint(1)), DataItem: util.Ptr(int(1))}, {Id: util.Ptr(uint(2)), DataItem: util.Ptr(int(2))}}
 
 	// Act
 	result, boolV = UpdateList(true, existingData, newData, nil, nil, nil)
 
 	assert.False(t, boolV)
 	assert.Equal(t, expectedResult, result)
+}
+
+func TestUpdateList_DoesNotModifyExistingData(t *testing.T) {
+	existingData := []LoadControlLimitDataType{
+		{LimitId: util.Ptr(LoadControlLimitIdType(0)), IsLimitChangeable: util.Ptr(true), Value: NewScaledNumberType(10)},
+		{LimitId: util.Ptr(LoadControlLimitIdType(1)), IsLimitChangeable: util.Ptr(false), Value: NewScaledNumberType(20)},
+	}
+	snapshot := []LoadControlLimitDataType{existingData[0], existingData[1]}
+
+	// rejected remote write without identifier
+	newData := []LoadControlLimitDataType{{Value: NewScaledNumberType(99)}}
+	_, success := UpdateList(true, existingData, newData, nil, nil, nil)
+	assert.False(t, success)
+	assert.Equal(t, snapshot, existingData)
+
+	// partial update with selector
+	filterPartial := NewFilterTypePartial()
+	filterPartial.LoadControlLimitListDataSelectors = &LoadControlLimitListDataSelectorsType{
+		LimitId: util.Ptr(LoadControlLimitIdType(0)),
+	}
+	result, success := UpdateList(false, existingData, newData, filterPartial, nil, nil)
+	assert.True(t, success)
+	assert.Equal(t, 99.0, result[0].Value.GetValue())
+	assert.Equal(t, snapshot, existingData)
+
+	// delete elements
+	filterDelete := &FilterType{CmdControl: &CmdControlType{Delete: &ElementTagType{}}}
+	filterDelete.LoadControlLimitDataElements = &LoadControlLimitDataElementsType{
+		Value: &ScaledNumberElementsType{},
+	}
+	result, success = UpdateList(false, existingData, nil, nil, filterDelete, nil)
+	assert.True(t, success)
+	assert.Nil(t, result[0].Value)
+	assert.Equal(t, snapshot, existingData)
 }
 
 func TestUpdateList_FilterDelete(t *testing.T) {
@@ -166,6 +226,29 @@ func TestUpdateList_FilterDelete(t *testing.T) {
 
 	assert.False(t, boolV)
 	assert.Equal(t, expectedResult, result)
+}
+
+func TestUpdateList_RemoteDeleteIgnoresUnselectedReadOnlyEntries(t *testing.T) {
+	existingData := []LoadControlLimitDataType{
+		{LimitId: util.Ptr(LoadControlLimitIdType(1)), IsLimitChangeable: util.Ptr(false), Value: NewScaledNumberType(10)},
+		{LimitId: util.Ptr(LoadControlLimitIdType(2)), IsLimitChangeable: util.Ptr(true), Value: NewScaledNumberType(20)},
+	}
+
+	filterDelete := &FilterType{CmdControl: &CmdControlType{Delete: &ElementTagType{}}}
+	filterDelete.LoadControlLimitListDataSelectors = &LoadControlLimitListDataSelectorsType{
+		LimitId: util.Ptr(LoadControlLimitIdType(2)),
+	}
+
+	result, success := UpdateList(true, existingData, nil, nil, filterDelete, nil)
+	assert.True(t, success)
+	assert.Equal(t, existingData[:1], result)
+
+	// deleting the read-only entry fails and keeps all entries
+	filterDelete.LoadControlLimitListDataSelectors.LimitId = util.Ptr(LoadControlLimitIdType(1))
+
+	result, success = UpdateList(true, existingData, nil, nil, filterDelete, nil)
+	assert.False(t, success)
+	assert.Equal(t, existingData, result)
 }
 
 func TestRemoveFieldFromType(t *testing.T) {
@@ -415,6 +498,33 @@ func TestUpdateList_PartialSelectorUpdatesAllMatches(t *testing.T) {
 	assert.Equal(t, util.Ptr(MeasurementValueStateTypeError), result[0].ValueState)
 	assert.Equal(t, util.Ptr(MeasurementValueStateTypeError), result[1].ValueState)
 	assert.Nil(t, result[2].ValueState)
+}
+
+func TestUpdateList_SelectorOnNilField(t *testing.T) {
+	existingData := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), Value: NewScaledNumberType(10)},
+		{MeasurementId: util.Ptr(MeasurementIdType(2)), ValueType: util.Ptr(MeasurementValueTypeTypeAverageValue), Value: NewScaledNumberType(20)},
+	}
+	newData := []MeasurementDataType{{Value: NewScaledNumberType(30)}}
+
+	filterPartial := NewFilterTypePartial()
+	filterPartial.MeasurementListDataSelectors = &MeasurementListDataSelectorsType{
+		ValueType: util.Ptr(MeasurementValueTypeTypeAverageValue),
+	}
+
+	result, success := UpdateList(false, existingData, newData, filterPartial, nil, nil)
+	assert.True(t, success)
+	assert.Equal(t, 10.0, result[0].Value.GetValue())
+	assert.Equal(t, 30.0, result[1].Value.GetValue())
+
+	filterDelete := &FilterType{CmdControl: &CmdControlType{Delete: &ElementTagType{}}}
+	filterDelete.MeasurementListDataSelectors = &MeasurementListDataSelectorsType{
+		ValueType: util.Ptr(MeasurementValueTypeTypeAverageValue),
+	}
+
+	result, success = UpdateList(false, existingData, nil, nil, filterDelete, nil)
+	assert.True(t, success)
+	assert.Equal(t, []MeasurementDataType{existingData[0]}, result)
 }
 
 func TestUpdateList_PartialSelectorEmptyData(t *testing.T) {

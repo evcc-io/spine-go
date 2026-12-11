@@ -3,7 +3,9 @@ package spine
 import (
 	"encoding/json"
 	"reflect"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
@@ -153,7 +155,7 @@ func Test_findFieldTypeByJSONTag(t *testing.T) {
 			structType: reflect.TypeOf(TestStruct{}),
 			jsonName:   "pointerField",
 			wantNil:    false,
-			wantKind:   reflect.Ptr,
+			wantKind:   reflect.Pointer,
 		},
 		{
 			name:       "slice field found",
@@ -245,7 +247,7 @@ func Test_findFieldTypeByJSONTag_WithModelTypes(t *testing.T) {
 	result = findFieldTypeByJSONTag(cmdType, "function")
 	assert.NotNil(t, result, "expected to find 'function' field in CmdType type")
 	if result != nil {
-		assert.Equal(t, reflect.Ptr, (*result).Kind())
+		assert.Equal(t, reflect.Pointer, (*result).Kind())
 	}
 
 	// Test with non-existent field
@@ -616,6 +618,29 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_KeepsFeatureData() {
 	assert.NotNil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer))
 }
 
+func (s *DeviceRemoteSuite) Test_Usecases_WithoutNodeManagement() {
+	s.remoteDevice.RemoveEntityByAddress(DeviceInformationAddressEntity)
+
+	assert.NotPanics(s.T(), func() {
+		assert.Nil(s.T(), s.remoteDevice.UseCases())
+	})
+}
+
+func (s *DeviceRemoteSuite) Test_FeatureByEntityTypeAndRole_ConcurrentAddEntity() {
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			s.remoteDevice.AddEntity(NewEntityRemote(s.remoteDevice, model.EntityTypeTypeEVSE, []model.AddressEntityType{model.AddressEntityType(i + 10)}))
+		}
+	}()
+	for i := 0; i < 1000; i++ {
+		_ = s.remoteDevice.FeatureByEntityTypeAndRole(s.remoteEntity, model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
+	}
+	wg.Wait()
+}
+
 // detailed discovery data missing mandatory elements must not panic
 func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_MissingMandatoryElements() {
 	type modFunc = func(*model.NetworkManagementEntityDescriptionDataType, *model.NodeManagementDetailedDiscoveryFeatureInformationType)
@@ -684,4 +709,67 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_MissingMandatoryElements()
 			}
 		})
 	}
+}
+
+// a repeated discovery updates a reused feature while other goroutines read it
+func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_ConcurrentRead() {
+	data := &model.NodeManagementDetailedDiscoveryDataType{
+		EntityInformation: []model.NodeManagementDetailedDiscoveryEntityInformationType{{
+			Description: &model.NetworkManagementEntityDescriptionDataType{
+				EntityAddress: &model.EntityAddressType{Entity: []model.AddressEntityType{2}},
+				EntityType:    util.Ptr(model.EntityTypeTypeHeatPumpAppliance),
+			},
+		}},
+		FeatureInformation: []model.NodeManagementDetailedDiscoveryFeatureInformationType{{
+			Description: &model.NetworkManagementFeatureDescriptionDataType{
+				FeatureAddress: &model.FeatureAddressType{
+					Entity:  []model.AddressEntityType{2},
+					Feature: util.Ptr(model.AddressFeatureType(1)),
+				},
+				FeatureType:      util.Ptr(model.FeatureTypeTypeMeasurement),
+				Role:             util.Ptr(model.RoleTypeServer),
+				Description:      util.Ptr(model.DescriptionType("measurement")),
+				MaxResponseDelay: util.Ptr(model.MaxResponseDelayType("PT5S")),
+				SupportedFunction: []model.FunctionPropertyType{{
+					Function:           util.Ptr(model.FunctionTypeMeasurementListData),
+					PossibleOperations: &model.PossibleOperationsType{Read: &model.PossibleOperationsReadType{}},
+				}},
+			},
+		}},
+	}
+
+	entities, err := s.remoteDevice.AddEntityAndFeatures(true, data, nil)
+	assert.Nil(s.T(), err)
+	feature := entities[0].FeatureOfTypeAndRole(model.FeatureTypeTypeMeasurement, model.RoleTypeServer)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 200 {
+			_ = feature.Description()
+			_ = feature.Operations()[model.FunctionTypeMeasurementListData]
+			_ = feature.MaxResponseDelayDuration()
+		}
+	}()
+
+	for range 200 {
+		_, err := s.remoteDevice.AddEntityAndFeatures(false, data, nil)
+		assert.Nil(s.T(), err)
+	}
+	<-done
+}
+
+func (s *DeviceRemoteSuite) Test_FeatureRemote_MaxResponseDelay() {
+	feature := NewFeatureRemote(1, s.remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeServer)
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
+
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("PT30S")))
+	assert.Equal(s.T(), 30*time.Second, feature.MaxResponseDelayDuration())
+
+	// zero or invalid values fall back to the default (PS 5.2.5.3)
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("PT0S")))
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
+
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("invalid")))
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
 }

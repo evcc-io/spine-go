@@ -43,9 +43,6 @@ func hashKey(data any) string {
 			result = fmt.Sprintf("%s%d", result, value)
 
 		case reflect.Struct:
-			value := f.Type()
-			fmt.Println(value)
-
 			if !f.CanInterface() {
 				return result
 			}
@@ -142,8 +139,8 @@ func updateFieldsValue(remoteWrite bool, sV reflect.Value, dV reflect.Value) {
 		// both sides carry a non-nil pointer-to-struct -> recurse and merge the
 		// inner fields (e.g. Scale inside ScaledNumberType) instead of leaving
 		// the destination's nested struct untouched.
-		if value.Kind() == reflect.Ptr && !value.IsNil() &&
-			f.Kind() == reflect.Ptr && f.Elem().Kind() == reflect.Struct {
+		if value.Kind() == reflect.Pointer && !value.IsNil() &&
+			f.Kind() == reflect.Pointer && f.Elem().Kind() == reflect.Struct {
 			updateFieldsValue(remoteWrite, value.Elem(), f.Elem())
 		}
 	}
@@ -197,8 +194,9 @@ func Merge[T any](remoteWrite bool, s1 []T, s2 []T) ([]T, bool) {
 		s2ItemHash := hashKey(s2Item)
 		_, exist := m1[s2ItemHash]
 		if !exist && !remoteWrite {
-			// only local updates can append data
-			result = append(result, s2Item)
+			// only local updates can append data; a repeated key is appended once with its last value, as in ToMap
+			result = append(result, m2[s2ItemHash])
+			m1[s2ItemHash] = s2Item
 		} else if !exist {
 			success = false
 		}

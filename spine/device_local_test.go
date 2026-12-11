@@ -1,6 +1,8 @@
 package spine
 
 import (
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -306,6 +308,52 @@ func (d *DeviceLocalTestSuite) Test_SetupRemoteDevice_ReplacesExisting() {
 	assert.True(d.T(), removed)
 }
 
+// a reply or notify which fails to be processed is acknowledged with a success result,
+// as their acknowledgement only denotes the transmission success (SPINE 5.2.4)
+func (d *DeviceLocalTestSuite) Test_ProcessCmd_ReplyNotifyErrorAcknowledged() {
+	for _, classifier := range []model.CmdClassifierType{model.CmdClassifierTypeReply, model.CmdClassifierTypeNotify} {
+		sut := NewDeviceLocal("brand", "model", "serial", "code", "address", model.DeviceTypeTypeEnergyManagementSystem, model.NetworkManagementFeatureSetTypeSmart)
+		localEntity := NewEntityLocal(sut, model.EntityTypeTypeCEM, NewAddressEntityType([]uint{1}), time.Second*4)
+		localFeature := NewFeatureLocal(50, localEntity, model.FeatureTypeTypeSensing, model.RoleTypeClient)
+		localEntity.AddFeature(localFeature)
+		sut.AddEntity(localEntity)
+
+		writeHandler := &WriteMessageHandler{}
+		_ = sut.SetupRemoteDevice("test", writeHandler)
+		remote := sut.RemoteDeviceForSki("test")
+		remoteEntity := NewEntityRemote(remote, model.EntityTypeTypeCEM, []model.AddressEntityType{1})
+		remoteFeature := NewFeatureRemote(50, remoteEntity, model.FeatureTypeTypeSensing, model.RoleTypeServer)
+		remoteEntity.AddFeature(remoteFeature)
+		remote.AddEntity(remoteEntity)
+
+		datagram := model.DatagramType{
+			Header: model.HeaderType{
+				AddressSource:      remoteFeature.Address(),
+				AddressDestination: localFeature.Address(),
+				MsgCounter:         util.Ptr(model.MsgCounterType(1)),
+				CmdClassifier:      util.Ptr(classifier),
+				AckRequest:         util.Ptr(true),
+			},
+			Payload: model.PayloadType{
+				Cmd: []model.CmdType{{
+					Function:        util.Ptr(model.FunctionTypeSensingListData),
+					Filter:          filterEmptyPartial(),
+					SensingListData: &model.SensingListDataType{},
+				}},
+			},
+		}
+
+		assert.Error(d.T(), sut.ProcessCmd(datagram, remote))
+		assert.Equal(d.T(), model.ErrorNumberTypeNoError, resultErrorNumber(d.T(), datagram.Header.MsgCounter, writeHandler))
+
+		// a failed notify still triggers a read of the same function
+		reread := slices.ContainsFunc(writeHandler.sentMessages, func(msg []byte) bool {
+			return strings.Contains(string(msg), `"cmdClassifier":"read"`) && strings.Contains(string(msg), `"sensingListData"`)
+		})
+		assert.Equal(d.T(), classifier == model.CmdClassifierTypeNotify, reread)
+	}
+}
+
 func (d *DeviceLocalTestSuite) Test_ProcessCmd_NotifyError() {
 	sut := NewDeviceLocal("brand", "model", "serial", "code", "address", model.DeviceTypeTypeEnergyManagementSystem, model.NetworkManagementFeatureSetTypeSmart)
 	localEntity := NewEntityLocal(sut, model.EntityTypeTypeCEM, NewAddressEntityType([]uint{1}), time.Second*4)
@@ -349,6 +397,57 @@ func (d *DeviceLocalTestSuite) Test_ProcessCmd_NotifyError() {
 
 	err := sut.ProcessCmd(datagram, remote)
 	assert.NotNil(d.T(), err)
+}
+
+// a request from a remote feature missing in the remote device model is answered with an error result:
+// always for a read, for a write or call only if an acknowledgement is requested
+func (d *DeviceLocalTestSuite) Test_ProcessCmd_UnknownRemoteFeature() {
+	tests := []struct {
+		name       string
+		classifier model.CmdClassifierType
+		ackRequest *bool
+		answered   bool
+	}{
+		{"read", model.CmdClassifierTypeRead, nil, true},
+		{"write with ack", model.CmdClassifierTypeWrite, util.Ptr(true), true},
+		{"call with ack", model.CmdClassifierTypeCall, util.Ptr(true), true},
+		{"write without ack", model.CmdClassifierTypeWrite, nil, false},
+		{"call without ack", model.CmdClassifierTypeCall, util.Ptr(false), false},
+	}
+
+	for _, tc := range tests {
+		d.Run(tc.name, func() {
+			sut := NewDeviceLocal("brand", "model", "serial", "code", "address", model.DeviceTypeTypeEnergyManagementSystem, model.NetworkManagementFeatureSetTypeSmart)
+
+			ski := "test"
+			writeHandler := &WriteMessageHandler{}
+			_ = sut.SetupRemoteDevice(ski, writeHandler)
+			remote := sut.RemoteDeviceForSki(ski)
+
+			datagram := model.DatagramType{
+				Header: model.HeaderType{
+					AddressSource: &model.FeatureAddressType{
+						Entity:  []model.AddressEntityType{1},
+						Feature: util.Ptr(model.AddressFeatureType(2)),
+					},
+					AddressDestination: sut.NodeManagement().Address(),
+					MsgCounter:         util.Ptr(model.MsgCounterType(1)),
+					CmdClassifier:      util.Ptr(tc.classifier),
+					AckRequest:         tc.ackRequest,
+				},
+				Payload: model.PayloadType{
+					Cmd: []model.CmdType{{NodeManagementDetailedDiscoveryData: &model.NodeManagementDetailedDiscoveryDataType{}}},
+				},
+			}
+
+			assert.Error(d.T(), sut.ProcessCmd(datagram, remote))
+			if tc.answered {
+				assert.Equal(d.T(), model.ErrorNumberTypeDestinationUnknown, resultErrorNumber(d.T(), datagram.Header.MsgCounter, writeHandler))
+			} else {
+				assert.Nil(d.T(), writeHandler.ResultWithReference(datagram.Header.MsgCounter))
+			}
+		})
+	}
 }
 
 func (d *DeviceLocalTestSuite) Test_ProcessCmd_Errors() {

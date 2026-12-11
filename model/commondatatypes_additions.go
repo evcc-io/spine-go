@@ -116,11 +116,8 @@ func NewTimeType(t string) *TimeType {
 func (s *TimeType) GetTime() (time.Time, error) {
 	allowedFormats := []string{
 		"15:04:05.999999999",
-		"15:04:05.999999999Z",
 		"15:04:05",
-		"15:04:05Z",
-		"15:04:05+07:00",
-		"15:04:05-07:00",
+		"15:04:05Z07:00",
 	}
 
 	for _, format := range allowedFormats {
@@ -143,8 +140,7 @@ func NewDateType(t string) *DateType {
 func (d *DateType) GetTime() (time.Time, error) {
 	allowedFormats := []string{
 		"2006-01-02",
-		"2006-01-02Z",
-		"2006-01-02+07:00",
+		"2006-01-02Z07:00",
 	}
 
 	for _, format := range allowedFormats {
@@ -280,7 +276,25 @@ func getTimeDurationFromString(s string) (time.Duration, error) {
 		return 0, err
 	}
 
+	// DurationApprox wraps silently beyond the time.Duration range (about 292 years)
+	if math.Abs(approxSeconds(p)) >= math.MaxInt64/float64(time.Second) {
+		return 0, fmt.Errorf("duration out of range: %s", s)
+	}
+
 	return p.DurationApprox(), nil
+}
+
+// approxSeconds converts p to seconds in floating point, using the same factors as DurationApprox
+func approxSeconds(p period.Period) float64 {
+	f := func(d interface{ Float64() (float64, bool) }, factor float64) float64 {
+		v, _ := d.Float64()
+		return v * factor
+	}
+
+	const day = 24 * 3600.0
+	return f(p.YearsDecimal(), 365.2425*day) + f(p.MonthsDecimal(), 365.2425/12*day) +
+		f(p.WeeksDecimal(), 7*day) + f(p.DaysDecimal(), day) +
+		f(p.HoursDecimal(), 3600) + f(p.MinutesDecimal(), 60) + f(p.SecondsDecimal(), 1)
 }
 
 // AbsoluteOrRelativeTimeType
@@ -400,7 +414,7 @@ func NewScaledNumberType(value float64) *ScaledNumberType {
 		numberOfDecimals = 4
 	}
 
-	numberValue := NumberType(math.Trunc(value * math.Pow(10, float64(numberOfDecimals))))
+	numberValue := NumberType(math.Round(value * math.Pow(10, float64(numberOfDecimals))))
 	m.Number = &numberValue
 
 	var scaleValue ScaleType

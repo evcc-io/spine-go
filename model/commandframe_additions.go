@@ -33,7 +33,7 @@ func (f *FilterData) SelectorMatch(item any) bool {
 
 	for i := 0; i < v.NumField(); i++ {
 		field := v.Field(i)
-		if field.Kind() != reflect.Ptr {
+		if field.Kind() != reflect.Pointer {
 			continue
 		}
 
@@ -50,6 +50,11 @@ func (f *FilterData) SelectorMatch(item any) bool {
 			continue
 		}
 
+		// an entry without the selected element does not match (PS 5.3.4.7.1)
+		if itemF.Kind() == reflect.Pointer && itemF.IsNil() {
+			return false
+		}
+
 		itemValue := itemF.Elem().Interface()
 		if itemValue != value {
 			return false
@@ -61,7 +66,7 @@ func (f *FilterData) SelectorMatch(item any) bool {
 
 // Get the field for a given functionType
 func (f *FilterType) SetDataForFunction(tagType EEBusTagTypeType, fct FunctionType, data any) {
-	if data == nil || reflect.ValueOf(data).Kind() != reflect.Ptr {
+	if data == nil || reflect.ValueOf(data).Kind() != reflect.Pointer {
 		return
 	}
 
@@ -69,7 +74,7 @@ func (f *FilterType) SetDataForFunction(tagType EEBusTagTypeType, fct FunctionTy
 	dv := reflect.ValueOf(f).Elem()
 	for i := 0; i < v.NumField(); i++ {
 		field := v.Field(i)
-		if field.Kind() != reflect.Ptr {
+		if field.Kind() != reflect.Pointer {
 			continue
 		}
 
@@ -127,7 +132,7 @@ func (f *FilterType) Data(cmdFunction *FunctionType) (*FilterData, error) {
 	v := reflect.ValueOf(*f)
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Field(i)
-		if f.Kind() != reflect.Ptr {
+		if f.Kind() != reflect.Pointer {
 			continue
 		}
 
@@ -189,7 +194,7 @@ type CmdData struct {
 
 // Get the field for a given functionType
 func (cmd *CmdType) SetDataForFunction(fct FunctionType, data any) {
-	if data == nil || reflect.ValueOf(data).Kind() != reflect.Ptr {
+	if data == nil || reflect.ValueOf(data).Kind() != reflect.Pointer {
 		return
 	}
 
@@ -197,7 +202,7 @@ func (cmd *CmdType) SetDataForFunction(fct FunctionType, data any) {
 	dv := reflect.ValueOf(cmd).Elem()
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Field(i)
-		if f.Kind() != reflect.Ptr {
+		if f.Kind() != reflect.Pointer {
 			continue
 		}
 
@@ -242,7 +247,7 @@ func (cmd *CmdType) Data() (*CmdData, error) {
 	v := reflect.ValueOf(*cmd)
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Field(i)
-		if f.Kind() != reflect.Ptr {
+		if f.Kind() != reflect.Pointer {
 			continue
 		}
 

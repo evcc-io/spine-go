@@ -2,6 +2,8 @@ package model
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"testing"
 
 	"github.com/evcc-io/spine-go/util"
@@ -43,6 +45,26 @@ func TestUnion_NewData(t *testing.T) {
 		assert.Equal(t, "data1", string(*result[0].Data))
 		assert.Equal(t, 2, int(*result[1].Id))
 		assert.Equal(t, "data2", string(*result[1].Data))
+	}
+}
+
+func TestUnion_NewDataRepeatedKey(t *testing.T) {
+	existingData := []testStruct{
+		{Id: util.Ptr(uint(1)), Data: util.Ptr(string("data1"))},
+	}
+
+	newData := []testStruct{
+		{Id: util.Ptr(uint(2)), Data: util.Ptr(string("data2"))},
+		{Id: util.Ptr(uint(2)), Data: util.Ptr(string("data3"))},
+	}
+
+	result, boolV := Merge(false, existingData, newData)
+	assert.True(t, boolV)
+
+	if assert.Equal(t, 2, len(result)) {
+		assert.Equal(t, 1, int(*result[0].Id))
+		assert.Equal(t, 2, int(*result[1].Id))
+		assert.Equal(t, "data3", string(*result[1].Data))
 	}
 }
 
@@ -170,4 +192,23 @@ func TestUnion_InvalidData(t *testing.T) {
 		assert.Equal(t, 3, int(*result[3].Id))
 		assert.Equal(t, "data4", string(*result[3].Data))
 	}
+}
+
+func TestHashKey_StructKeyNoStdout(t *testing.T) {
+	item := NetworkManagementDeviceDescriptionDataType{
+		DeviceAddress: &DeviceAddressType{Device: util.Ptr(AddressDeviceType("device"))},
+	}
+
+	r, w, err := os.Pipe()
+	assert.NoError(t, err)
+	stdout := os.Stdout
+	os.Stdout = w
+	hash := hashKey(item)
+	os.Stdout = stdout
+	assert.NoError(t, w.Close())
+
+	out, err := io.ReadAll(r)
+	assert.NoError(t, err)
+	assert.Empty(t, string(out))
+	assert.NotEmpty(t, hash)
 }

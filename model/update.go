@@ -173,6 +173,9 @@ type Updater interface {
 func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) ([]T, bool) {
 	success := true
 
+	// work on a copy, the helpers below modify entries in place
+	existingData = slices.Clone(existingData)
+
 	// STEP 1: Apply delete filters (Selective deletion)
 	// Process delete operations first to remove entries or fields before merging.
 	// This ensures deletions take precedence over updates in the operation sequence.
@@ -221,20 +224,34 @@ func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPa
 		return existingData, success
 	}
 
-	// STEP 4: Handle incomplete identifiers (SPINE Table 7 semantics)
-	// When entries lack complete key information, apply "update all" semantics
-	// by copying the provided data to all existing entries. This follows SPINE
-	// specification Table 7 for cmdOptions combinations with classifier "notify".
-	// NOTE: SPINE spec is ambiguous about partial identifier handling in composite keys
-	if len(newData) > 0 && !HasIdentifiers(newData[0]) {
-		// No complete identifiers --> copy data to all existing items
-		// This implements SPINE "broadcast update" semantics for incomplete keys
+	// STEP 4: Handle missing identifiers (SPINE Table 6/7 semantics)
+	// List items without any identifier are applied to all existing entries.
+	if len(newData) > 0 && !hasAnyIdentifier(newData[0]) {
+		// No identifiers --> copy data to all existing items
 		newData, noErrors := copyToAllData(remoteWrite, existingData, &newData[0])
 		if !noErrors {
 			success = false
 		}
 		return newData, success
 	}
+
+	// STEP 4b: Items with only some identifiers set (e.g. sub-identifiers omitted,
+	// SPINE Resource Spec 3.4.2.2) update all entries whose set identifiers match.
+	// Items matching no entry are added by the merge.
+	var mergeData []T
+	for i := range newData {
+		if !HasIdentifiers(newData[i]) {
+			matched, noErrors := copyToMatchingData(remoteWrite, existingData, &newData[i])
+			if !noErrors {
+				success = false
+			}
+			if matched {
+				continue
+			}
+		}
+		mergeData = append(mergeData, newData[i])
+	}
+	newData = mergeData
 
 	// STEP 5: Merge new data with existing entries
 	// Combine the filtered new data with existing data using SPINE merge semantics.
@@ -301,7 +318,7 @@ func fieldNamesWithEEBusTag(tag EEBusTag, item any) []string {
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Field(i)
 		// Only process pointer fields (SPINE protocol requirement)
-		if f.Kind() != reflect.Ptr {
+		if f.Kind() != reflect.Pointer {
 			continue
 		}
 
@@ -510,7 +527,7 @@ func hasOnlySingleKey(item any, keyField string) bool {
 		// Determine if field contains data based on its type
 		hasValue := false
 		switch field.Kind() {
-		case reflect.Ptr:
+		case reflect.Pointer:
 			// Pointer fields: check for non-nil
 			hasValue = !field.IsNil()
 		case reflect.Slice, reflect.Map:
@@ -612,7 +629,7 @@ func hasPrimaryKeyOnlyNew(item any, primaryKeyFields []string) bool {
 		// Determine if field contains meaningful data
 		hasValue := false
 		switch field.Kind() {
-		case reflect.Ptr:
+		case reflect.Pointer:
 			// Pointer types: non-nil indicates value
 			hasValue = !field.IsNil()
 		case reflect.Slice, reflect.Map:
@@ -798,7 +815,7 @@ func SortData[T any](data []T) []T {
 		for _, fieldName := range keys {
 			f1 := item1V.FieldByName(fieldName)
 			f2 := item2V.FieldByName(fieldName)
-			if f1.Type().Kind() != reflect.Ptr || f2.Type().Kind() != reflect.Ptr {
+			if f1.Type().Kind() != reflect.Pointer || f2.Type().Kind() != reflect.Pointer {
 				return false
 			}
 
@@ -925,6 +942,34 @@ func copyToAllData[T any](remoteWrite bool, existingData []T, newData *T) ([]T, 
 	return existingData, success
 }
 
+// copyToMatchingData copies newData to all entries whose identifiers match the
+// identifiers set in newData. It returns whether any entry matched.
+func copyToMatchingData[T any](remoteWrite bool, existingData []T, newData *T) (bool, bool) {
+	matched, success := false, true
+
+	keys := fieldNamesWithEEBusTag(EEBusTagKey, *newData)
+	nv := reflect.ValueOf(newData).Elem()
+
+	for i := range existingData {
+		ev := reflect.ValueOf(&existingData[i]).Elem()
+		if !slices.ContainsFunc(keys, func(key string) bool {
+			nf, ef := nv.FieldByName(key), ev.FieldByName(key)
+			return !nf.IsNil() && (ef.IsNil() || nf.Elem().Interface() != ef.Elem().Interface())
+		}) {
+			matched = true
+
+			if remoteWrite && !writeAllowed(existingData[i]) {
+				success = false
+				continue
+			}
+
+			CopyNonNilDataFromItemToItem(newData, &existingData[i])
+		}
+	}
+
+	return matched, success
+}
+
 // deleteFilteredData executes selective deletion operations based on filter criteria.
 //
 // This function implements SPINE's delete filter semantics, supporting both
@@ -969,33 +1014,20 @@ func deleteFilteredData[T any](remoteWrite bool, existingData []T, filterData *F
 
 	var result []T
 	for i := range existingData {
-		writeAllowed := writeAllowed(existingData[i])
-		if !writeAllowed && remoteWrite {
-			success = false
+		// entries not matching the selector are not affected by the delete
+		if filterData.Selector != nil && !filterData.SelectorMatch(util.Ptr(existingData[i])) {
+			result = append(result, existingData[i])
 			continue
 		}
 
-		if filterData.Selector != nil && filterData.Elements != nil {
-			// selector and elements filter
+		if remoteWrite && !writeAllowed(existingData[i]) {
+			success = false
+			result = append(result, existingData[i])
+			continue
+		}
 
-			// remove the fields defined in element if the item matches
-			if filterData.SelectorMatch(util.Ptr(existingData[i])) {
-				RemoveElementFromItem(&existingData[i], filterData.Elements)
-				result = append(result, existingData[i])
-			} else {
-				result = append(result, existingData[i])
-			}
-		} else if filterData.Selector != nil {
-			// only selector filter
-
-			// remove the whole item if the item matches
-			if !filterData.SelectorMatch(util.Ptr(existingData[i])) {
-				result = append(result, existingData[i])
-			}
-		} else {
-			// only elements filter
-
-			// remove the fields defined in element
+		if filterData.Elements != nil {
+			// remove the fields defined in elements
 			RemoveElementFromItem(&existingData[i], filterData.Elements)
 			result = append(result, existingData[i])
 		}
@@ -1032,7 +1064,7 @@ func isFieldValueNil(field interface{}) bool {
 	}
 
 	switch reflect.TypeOf(field).Kind() {
-	case reflect.Ptr, reflect.Map, reflect.Array, reflect.Chan, reflect.Slice:
+	case reflect.Pointer, reflect.Map, reflect.Array, reflect.Chan, reflect.Slice:
 		return reflect.ValueOf(field).IsNil()
 	default:
 		return false
@@ -1239,4 +1271,13 @@ func CopyNonNilDataFromItemToItem[T any](source *T, destination *T) {
 		// Copy source field value to destination
 		f.Set(value)
 	}
+}
+
+// hasAnyIdentifier returns true if at least one identifier is set or the type has no identifiers.
+func hasAnyIdentifier(data any) bool {
+	keys := fieldNamesWithEEBusTag(EEBusTagKey, data)
+	v := reflect.ValueOf(data)
+	return len(keys) == 0 || slices.ContainsFunc(keys, func(key string) bool {
+		return !v.FieldByName(key).IsNil()
+	})
 }

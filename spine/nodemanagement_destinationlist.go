@@ -28,7 +28,7 @@ func (r *NodeManagement) processReadDestinationListData(featureRemote api.Featur
 }
 
 func (r *NodeManagement) processReplyDestinationListData(_ *api.Message, _ model.NodeManagementDestinationListDataType) error {
-	return errors.New("Not implemented")
+	return errors.New("not implemented")
 }
 
 func (r *NodeManagement) handleMsgDestinationListData(message *api.Message, data *model.NodeManagementDestinationListDataType) error {

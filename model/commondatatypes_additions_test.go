@@ -68,11 +68,11 @@ func TestTimeType(t *testing.T) {
 		parse string
 	}{
 		{"21:32:52.12679", "15:04:05.999999999"},
-		{"21:32:52.12679Z", "15:04:05.999999999Z"},
+		{"21:32:52.12679Z", "15:04:05Z07:00"},
 		{"21:32:52", "15:04:05"},
-		{"19:32:52Z", "15:04:05Z"},
-		{"19:32:52+07:00", "15:04:05+07:00"},
-		{"19:32:52-07:00", "15:04:05-07:00"},
+		{"19:32:52Z", "15:04:05Z07:00"},
+		{"19:32:52+07:00", "15:04:05Z07:00"},
+		{"19:32:52-07:00", "15:04:05Z07:00"},
 	}
 
 	for _, tc := range tc {
@@ -100,8 +100,9 @@ func TestDateType(t *testing.T) {
 		parse string
 	}{
 		{"2022-02-01", "2006-01-02"},
-		{"2022-02-01Z", "2006-01-02Z"},
-		{"2022-02-01+07:00", "2006-01-02+07:00"},
+		{"2022-02-01Z", "2006-01-02Z07:00"},
+		{"2022-02-01+07:00", "2006-01-02Z07:00"},
+		{"2022-02-01-05:00", "2006-01-02Z07:00"},
 	}
 
 	for _, tc := range tc {
@@ -350,6 +351,9 @@ func TestNewScaledNumberType(t *testing.T) {
 		{10, 10, 0},
 		{12.5952, 125952, -4},
 		{13.1637, 131637, -4},
+		{4.35, 435, -2},
+		{0.29, 29, -2},
+		{0.57, 57, -2},
 	}
 
 	for _, tc := range tc {
@@ -367,10 +371,8 @@ func TestNewScaledNumberType(t *testing.T) {
 			t.Errorf("NewScaledNumberType(%v) = %d %d, want %d %d", tc.in, got.Number, got.Scale, tc.number, tc.scale)
 		}
 
-		val := got.GetValue()
-		if val != tc.in {
-			t.Errorf("GetValue(%d %d) = %f, want %f", tc.number, tc.scale, val, tc.in)
-		}
+		// GetValue multiplies by 10^scale, which is not exact for every value
+		assert.InDelta(t, tc.in, got.GetValue(), 1e-9, "GetValue(%d %d)", tc.number, tc.scale)
 	}
 }
 
@@ -449,6 +451,19 @@ func TestFeatureAddressTypeString(t *testing.T) {
 		if got != tc.out {
 			t.Errorf("TestFeatureAddressTypeString(), got %s, expects %s", got, tc.out)
 		}
+	}
+}
+
+func TestDurationTypeOutOfRange(t *testing.T) {
+	for _, s := range []string{"P300Y", "-P300Y", "PT2562048H", "P9999999999999999999Y", "P106752D"} {
+		_, err := util.Ptr(DurationType(s)).GetTimeDuration()
+		assert.Error(t, err, s)
+	}
+
+	for _, s := range []string{"-P290Y", "PT2562047H", "P106751D"} {
+		d, err := util.Ptr(DurationType(s)).GetTimeDuration()
+		assert.NoError(t, err, s)
+		assert.Equal(t, s[0] == '-', d < 0, s)
 	}
 }
 

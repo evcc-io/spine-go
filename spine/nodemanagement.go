@@ -133,11 +133,14 @@ func (r *NodeManagement) HandleMessage(message *api.Message) *model.ErrorType {
 }
 
 // subscription and binding requests need the sending device's address and features,
-// which are both only known once its detailed discovery reply was processed
+// which are both only known once its detailed discovery reply was processed.
+// Their delete calls are deferred too, so they are not overtaken by the requests they delete.
 func deferrableRequest(message *api.Message) bool {
 	return message.CmdClassifier == model.CmdClassifierTypeCall &&
 		(message.Cmd.NodeManagementSubscriptionRequestCall != nil ||
-			message.Cmd.NodeManagementBindingRequestCall != nil)
+			message.Cmd.NodeManagementSubscriptionDeleteCall != nil ||
+			message.Cmd.NodeManagementBindingRequestCall != nil ||
+			message.Cmd.NodeManagementBindingDeleteCall != nil)
 }
 
 // Queue a request which arrived before the sending remote device was discovered.

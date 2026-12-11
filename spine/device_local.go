@@ -367,53 +367,68 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 	// Validate cmd.function consistency when filters are present
 	// Per SPINE spec section 5.3.4: "SHALL be present if datagram.payload.cmd.filter is present."
 	// The primary security concern is type confusion attacks when filters target wrong functions
-	
+
 	filterPartial, filterDelete := cmd.ExtractFilter()
 	hasFilters := filterPartial != nil || filterDelete != nil
-	
+
 	if hasFilters {
 		// Filters present: cmd.Function MUST be present and consistent
 		// This is the critical validation to prevent type confusion attacks
 		if err := cmd.ValidateFunctionConsistencyStrict(); err != nil {
 			inconsistencies := cmd.GetInconsistentFunctions()
 			errorMsg := fmt.Sprintf("cmd function validation failed: %s", err.Error())
-			
+
 			// Log validation failure for security monitoring (non-sensitive info only)
-			logging.Log().Debugf("Command function validation failed: %s (inconsistencies: %d, device: %s, classifier: %v)", 
-				err.Error(), 
+			logging.Log().Debugf("Command function validation failed: %s (inconsistencies: %d, device: %s, classifier: %v)",
+				err.Error(),
 				len(inconsistencies),
 				remoteDevice.Address(),
 				cmdClassifier)
-			
+
 			// Send proper error response to remote device
 			validationError := model.NewErrorType(model.ErrorNumberTypeCommandRejected, errorMsg)
 			_ = remoteDevice.Sender().ResultError(&datagram.Header, destAddr, validationError)
-			
+
 			return fmt.Errorf("cmd function validation failed: %w", err)
 		}
 	}
 	// Note: Commands without filters don't require strict function validation
 	// The security risk (type confusion) only exists when filters are present
 
-	remoteEntity := remoteDevice.Entity(datagram.Header.AddressSource.Entity)
-	remoteFeature := remoteDevice.FeatureByAddress(datagram.Header.AddressSource)
-	if remoteFeature == nil {
-		return fmt.Errorf("invalid remote feature address: '%s'", datagram.Header.AddressSource)
-	}
-
 	message := &api.Message{
 		RequestHeader: &datagram.Header,
 		Cmd:           cmd,
 		FilterPartial: filterPartial,
 		FilterDelete:  filterDelete,
-		FeatureRemote: remoteFeature,
-		EntityRemote:  remoteEntity,
 		DeviceRemote:  remoteDevice,
 	}
-
 	if cmdClassifier != nil {
 		message.CmdClassifier = *cmdClassifier
-	} else {
+	}
+
+	// defer requests of not yet discovered remote devices; checked before the feature lookup as the source feature is unknown until then
+	if cmdClassifier != nil && localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(message) {
+		return nil
+	}
+
+	remoteEntity := remoteDevice.Entity(datagram.Header.AddressSource.Entity)
+	remoteFeature := remoteDevice.FeatureByAddress(datagram.Header.AddressSource)
+	if remoteFeature == nil {
+		err := fmt.Errorf("invalid remote feature address: '%s'", datagram.Header.AddressSource)
+		// reads are always answered, writes and calls only if an acknowledgement is requested (SPINE 5.2.4)
+		if cmdClassifier != nil {
+			ack := datagram.Header.AckRequest != nil && *datagram.Header.AckRequest
+			if *cmdClassifier == model.CmdClassifierTypeRead || (ack && (*cmdClassifier == model.CmdClassifierTypeWrite || *cmdClassifier == model.CmdClassifierTypeCall)) {
+				_ = remoteDevice.Sender().ResultError(&datagram.Header, destAddr, model.NewErrorType(model.ErrorNumberTypeDestinationUnknown, err.Error()))
+			}
+		}
+		return err
+	}
+
+	message.FeatureRemote = remoteFeature
+	message.EntityRemote = remoteEntity
+
+	if cmdClassifier == nil {
 		errorMessage := "cmdClassifier may not be empty"
 
 		_ = remoteFeature.Device().Sender().ResultError(message.RequestHeader, destAddr, model.NewErrorType(model.ErrorNumberTypeDestinationUnknown, errorMessage))
@@ -460,31 +475,19 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 		}
 	}
 
-	// a request for a remote device which is not discovered yet is processed and
-	// answered once its detailed discovery reply arrives
-	if localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(message) {
-		return nil
-	}
-
 	err := localFeature.HandleMessage(message)
 	if err != nil {
-		// TODO: add error description in a useful format
-
-		// Don't send error responses for incoming resulterror messages
-		if message.CmdClassifier != model.CmdClassifierTypeResult {
+		switch message.CmdClassifier {
+		case model.CmdClassifierTypeRead, model.CmdClassifierTypeWrite, model.CmdClassifierTypeCall:
 			_ = remoteFeature.Device().Sender().ResultError(message.RequestHeader, localFeature.Address(), err)
-		}
+			return errors.New(err.String())
 
-		// if this is an error for a notify message, automatically trigger a read request for the same
-		if message.CmdClassifier == model.CmdClassifierTypeNotify {
-			// set the command function to empty
-
+		case model.CmdClassifierTypeNotify:
+			// if this is an error for a notify message, automatically trigger a read request for the same
 			if cmdData, err := message.Cmd.Data(); err == nil {
 				_, _ = localFeature.RequestRemoteData(*cmdData.Function, nil, nil, remoteFeature)
 			}
 		}
-
-		return errors.New(err.String())
 	}
 
 	ackRequest := message.RequestHeader.AckRequest
@@ -495,7 +498,12 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 
 	if ackRequest != nil && *ackRequest && slices.Contains(ackClassifiers, message.CmdClassifier) {
 		// return success as defined in SPINE chapter 5.2.4
+		// the acknowledgement of a reply or notify only denotes the transmission success (SPINE 5.2.4)
 		_ = remoteFeature.Device().Sender().ResultSuccess(message.RequestHeader, localFeature.Address())
+	}
+
+	if err != nil {
+		return errors.New(err.String())
 	}
 
 	return nil
