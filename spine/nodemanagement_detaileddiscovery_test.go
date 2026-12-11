@@ -7,6 +7,7 @@ import (
 
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
+	"github.com/evcc-io/spine-go/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 )
@@ -280,6 +281,34 @@ func (s *NodeManagementSuite) TestSubscriptionRequestCall_BeforeDetailedDiscover
 
 	subscriptionsForDevice := s.sut.SubscriptionManager().SubscriptionsForRemoteDevice(remoteDevice)
 	assert.Equal(s.T(), 1, len(subscriptionsForDevice))
+	subscriptionsOnFeature := s.sut.SubscriptionManager().SubscriptionsForFeatureAddress(*server.Address())
+	assert.Equal(s.T(), 1, len(subscriptionsOnFeature))
+}
+
+// an early subscription request from a remote feature which is not known before
+// discovery is deferred alike (SPINE IG Protocol and Resource Guidelines 2.3)
+func (s *NodeManagementSuite) TestSubscriptionRequestCall_BeforeDetailedDiscoveryFromClientFeature() {
+	server := s.addDeviceDiagnosisServer()
+
+	var datagram model.Datagram
+	assert.Nil(s.T(), json.Unmarshal(loadFileData(s.T(), nm_subscriptionRequestCall_recv_call_early_path), &datagram))
+	datagram.Datagram.Header.AddressSource.Entity = []model.AddressEntityType{1}
+	datagram.Datagram.Header.AddressSource.Feature = util.Ptr(model.AddressFeatureType(2))
+	msg, err := json.Marshal(datagram)
+	assert.Nil(s.T(), err)
+
+	// Act
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage(msg)
+
+	// Assert: neither answered nor rejected yet
+	assert.Nil(s.T(), s.writeHandler.ResultWithReference(msgCounter))
+
+	// Act
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	// Assert: processed and acknowledged with the delayed result
+	waitForAck(s.T(), msgCounter, s.writeHandler)
+
 	subscriptionsOnFeature := s.sut.SubscriptionManager().SubscriptionsForFeatureAddress(*server.Address())
 	assert.Equal(s.T(), 1, len(subscriptionsOnFeature))
 }
