@@ -287,6 +287,11 @@ func (r *NodeManagement) processNotifyDetailedDiscoveryData(message *api.Message
 			}
 
 			entityAddress := entity.Description.EntityAddress.Entity
+			// entity 0 holds the primary NodeManagement and can not be removed (Protocol Spec 3.1)
+			if slices.Equal(entityAddress, DeviceInformationAddressEntity) {
+				continue
+			}
+
 			removedEntity := remoteDevice.RemoveEntityByAddress(entityAddress)
 
 			// only continue if the entity existed

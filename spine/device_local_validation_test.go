@@ -17,7 +17,7 @@ func TestDeviceLocalValidationSuite(t *testing.T) {
 
 type DeviceLocalValidationSuite struct {
 	suite.Suite
-	
+
 	lastMessage string
 }
 
@@ -39,7 +39,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_ValidFunctionAlignment() {
 	_ = sut.SetupRemoteDevice(ski, s)
 	remote := sut.RemoteDeviceForSki(ski)
 	assert.NotNil(s.T(), remote)
-	
+
 	remoteEntity := NewEntityRemote(remote, model.EntityTypeTypeCEM, []model.AddressEntityType{1})
 	remoteFeature := NewFeatureRemote(1, remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
 	remoteEntity.AddFeature(remoteFeature)
@@ -52,7 +52,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_ValidFunctionAlignment() {
 			MeasurementData: []model.MeasurementDataType{
 				{
 					MeasurementId: util.Ptr(model.MeasurementIdType(1)),
-					Value: model.NewScaledNumberType(100),
+					Value:         model.NewScaledNumberType(100),
 				},
 			},
 		},
@@ -76,7 +76,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_ValidFunctionAlignment() {
 	// The error might still occur for other reasons (feature not supporting the function)
 	// but the validation itself should pass
 	if err != nil {
-		assert.NotContains(s.T(), err.Error(), "cmd function validation failed", 
+		assert.NotContains(s.T(), err.Error(), "cmd function validation failed",
 			"Valid command should not fail function validation")
 	}
 }
@@ -92,7 +92,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_FunctionWithoutFiltersAllow
 	_ = sut.SetupRemoteDevice(ski, s)
 	remote := sut.RemoteDeviceForSki(ski)
 	assert.NotNil(s.T(), remote)
-	
+
 	remoteEntity := NewEntityRemote(remote, model.EntityTypeTypeCEM, []model.AddressEntityType{1})
 	remoteFeature := NewFeatureRemote(1, remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
 	remoteEntity.AddFeature(remoteFeature)
@@ -108,7 +108,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_FunctionWithoutFiltersAllow
 			MeasurementData: []model.MeasurementDataType{
 				{
 					MeasurementId: util.Ptr(model.MeasurementIdType(1)),
-					Value: model.NewScaledNumberType(100),
+					Value:         model.NewScaledNumberType(100),
 				},
 			},
 		},
@@ -131,7 +131,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_FunctionWithoutFiltersAllow
 	err := sut.ProcessCmd(datagram, remote)
 	// May fail for other reasons (feature not supporting the function) but not for validation
 	if err != nil {
-		assert.NotContains(s.T(), err.Error(), "protocol violation", 
+		assert.NotContains(s.T(), err.Error(), "protocol violation",
 			"Should not fail for protocol violation when no filters present")
 	}
 }
@@ -147,7 +147,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_MismatchedFunctionWithFilte
 	_ = sut.SetupRemoteDevice(ski, s)
 	remote := sut.RemoteDeviceForSki(ski)
 	assert.NotNil(s.T(), remote)
-	
+
 	remoteEntity := NewEntityRemote(remote, model.EntityTypeTypeCEM, []model.AddressEntityType{1})
 	remoteFeature := NewFeatureRemote(1, remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
 	remoteEntity.AddFeature(remoteFeature)
@@ -172,7 +172,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_MismatchedFunctionWithFilte
 			MeasurementData: []model.MeasurementDataType{
 				{
 					MeasurementId: util.Ptr(model.MeasurementIdType(1)),
-					Value: model.NewScaledNumberType(100),
+					Value:         model.NewScaledNumberType(100),
 				},
 			},
 		},
@@ -193,7 +193,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_MismatchedFunctionWithFilte
 	// Process should fail - filter function mismatch
 	err := sut.ProcessCmd(datagram, remote)
 	assert.Error(s.T(), err, "Filter function mismatch should fail validation")
-	assert.Contains(s.T(), err.Error(), "cmd function validation failed", 
+	assert.Contains(s.T(), err.Error(), "cmd function validation failed",
 		"Error should indicate validation failure")
 }
 
@@ -208,7 +208,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_EmptyFunctionWithFilterReje
 	_ = sut.SetupRemoteDevice(ski, s)
 	remote := sut.RemoteDeviceForSki(ski)
 	assert.NotNil(s.T(), remote)
-	
+
 	remoteEntity := NewEntityRemote(remote, model.EntityTypeTypeCEM, []model.AddressEntityType{1})
 	remoteFeature := NewFeatureRemote(1, remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
 	remoteEntity.AddFeature(remoteFeature)
@@ -232,7 +232,7 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_EmptyFunctionWithFilterReje
 			MeasurementData: []model.MeasurementDataType{
 				{
 					MeasurementId: util.Ptr(model.MeasurementIdType(1)),
-					Value: model.NewScaledNumberType(100),
+					Value:         model.NewScaledNumberType(100),
 				},
 			},
 		},
@@ -253,6 +253,6 @@ func (s *DeviceLocalValidationSuite) Test_ProcessCmd_EmptyFunctionWithFilterReje
 	// Process should fail - empty function violates SPINE spec when filters are present
 	err := sut.ProcessCmd(datagram, remote)
 	assert.Error(s.T(), err, "Empty cmd.Function with filters should be rejected per SPINE spec")
-	assert.Contains(s.T(), err.Error(), "cmd function validation failed", 
+	assert.Contains(s.T(), err.Error(), "cmd function validation failed",
 		"Error should indicate validation failure for empty function with filters")
 }

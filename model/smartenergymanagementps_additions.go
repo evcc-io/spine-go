@@ -246,7 +246,6 @@ func (s *SmartEnergyManagementPsDataType) findSequenceByKey(alternative *SmartEn
 // findTimeSlotValueByKey finds a time slot value by composite key (slotNumber + valueType)
 func (s *SmartEnergyManagementPsDataType) findTimeSlotValueByKey(timeSlot *SmartEnergyManagementPsPowerTimeSlotType,
 	slotNumber *PowerTimeSlotNumberType, valueType *PowerTimeSlotValueTypeType) *PowerTimeSlotValueDataType {
-
 	if timeSlot.ValueList == nil || slotNumber == nil || valueType == nil {
 		return nil
 	}
@@ -585,7 +584,7 @@ func (s *SmartEnergyManagementPsDataType) mergeTimeSlotValue(timeSlot *SmartEner
 		slotNumber = timeSlot.Schedule.SlotNumber
 	}
 
-	var valueType *PowerTimeSlotValueTypeType = newValue.ValueType
+	valueType := newValue.ValueType
 
 	// Handle missing keys - apply "update all" semantics per SPINE spec
 	if valueType == nil {

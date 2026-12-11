@@ -17,7 +17,7 @@ func IsNil(data any) bool {
 		return true
 	}
 	switch reflect.TypeOf(data).Kind() {
-	case reflect.Ptr,
+	case reflect.Pointer,
 		reflect.Map,
 		reflect.Array,
 		reflect.Chan,

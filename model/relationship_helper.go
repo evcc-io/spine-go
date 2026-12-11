@@ -41,7 +41,7 @@ func GetRelationships(dataType any) []RelationshipInfo {
 	}
 
 	// Handle pointer types
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 
