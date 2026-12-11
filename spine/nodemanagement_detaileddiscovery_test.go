@@ -479,6 +479,34 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyFromCertificationR
 	assertNotifyAcknowledged(s.T(), s.writeHandler, msgCounter)
 }
 
+// a notify that adds one entity and removes another must only remove the one marked removed
+func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyAddedAndRemoved() {
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+	assert.NotNil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{1}))
+
+	var dg model.Datagram
+	assert.NoError(s.T(), json.Unmarshal(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_notify_remove_file_path), &dg))
+	entity := func(id model.AddressEntityType, eType model.EntityTypeType, change model.NetworkManagementStateChangeType) model.NodeManagementDetailedDiscoveryEntityInformationType {
+		return model.NodeManagementDetailedDiscoveryEntityInformationType{Description: &model.NetworkManagementEntityDescriptionDataType{
+			EntityAddress:   &model.EntityAddressType{Entity: []model.AddressEntityType{id}},
+			EntityType:      util.Ptr(eType),
+			LastStateChange: util.Ptr(change),
+		}}
+	}
+	dg.Datagram.Payload.Cmd[0].NodeManagementDetailedDiscoveryData.EntityInformation = []model.NodeManagementDetailedDiscoveryEntityInformationType{
+		entity(2, model.EntityTypeTypeEV, model.NetworkManagementStateChangeTypeAdded),
+		entity(1, model.EntityTypeTypeEVSE, model.NetworkManagementStateChangeTypeRemoved),
+	}
+	msg, err := json.Marshal(dg)
+	assert.NoError(s.T(), err)
+
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage(msg)
+	waitForAck(s.T(), msgCounter, s.writeHandler)
+
+	assert.Nil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{1}))
+	assert.NotNil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{2}))
+}
+
 // a notify removing entity 0 must not remove the DeviceInformation entity with the primary NodeManagement
 func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyRemoveEntityZero() {
 	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
