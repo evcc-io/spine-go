@@ -1384,9 +1384,10 @@ func TestRFE_SlotNumberSelector_DefaultDuration_ConstrainedSlot(t *testing.T) {
 	var slot1, slot2 *SmartEnergyManagementPsPowerTimeSlotType
 	for i := range resultData.Alternatives[0].PowerSequence[0].PowerTimeSlot {
 		n := *resultData.Alternatives[0].PowerSequence[0].PowerTimeSlot[i].Schedule.SlotNumber
-		if n == 1 {
+		switch n {
+		case 1:
 			slot1 = &resultData.Alternatives[0].PowerSequence[0].PowerTimeSlot[i]
-		} else if n == 2 {
+		case 2:
 			slot2 = &resultData.Alternatives[0].PowerSequence[0].PowerTimeSlot[i]
 		}
 	}

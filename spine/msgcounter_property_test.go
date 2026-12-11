@@ -18,20 +18,20 @@ func TestProperty_MsgCounter_AlwaysAscending(t *testing.T) {
 	config := &quick.Config{
 		MaxCount: 1000,
 	}
-	
+
 	property := func(numMessages uint16) bool {
 		if numMessages == 0 {
 			return true
 		}
-		
+
 		temp := &WriteMessageHandler{}
 		sut := NewSender(temp)
 		senderImpl := sut.(*Sender)
-		
+
 		var prevCounter model.MsgCounterType
 		for i := uint16(0); i < numMessages; i++ {
 			counter := senderImpl.getMsgCounter()
-			
+
 			if i > 0 {
 				// Check ascending (allow for overflow)
 				if *counter < prevCounter && prevCounter != math.MaxUint64 {
@@ -42,7 +42,7 @@ func TestProperty_MsgCounter_AlwaysAscending(t *testing.T) {
 		}
 		return true
 	}
-	
+
 	if err := quick.Check(property, config); err != nil {
 		t.Error(err)
 	}
@@ -53,18 +53,18 @@ func TestProperty_MsgCounter_UniqueInWindow(t *testing.T) {
 	config := &quick.Config{
 		MaxCount: 100,
 	}
-	
+
 	property := func(windowSize uint16) bool {
 		if windowSize == 0 || windowSize > 10000 {
 			windowSize = 1000 // Reasonable window size
 		}
-		
+
 		temp := &WriteMessageHandler{}
 		sut := NewSender(temp)
 		senderImpl := sut.(*Sender)
-		
+
 		seen := make(map[model.MsgCounterType]bool)
-		
+
 		for i := uint16(0); i < windowSize; i++ {
 			counter := senderImpl.getMsgCounter()
 			if seen[*counter] {
@@ -74,7 +74,7 @@ func TestProperty_MsgCounter_UniqueInWindow(t *testing.T) {
 		}
 		return true
 	}
-	
+
 	if err := quick.Check(property, config); err != nil {
 		t.Error(err)
 	}
@@ -85,7 +85,7 @@ func TestProperty_MsgCounter_ThreadSafe(t *testing.T) {
 	config := &quick.Config{
 		MaxCount: 50,
 	}
-	
+
 	property := func(numGoroutines, msgsPerGoroutine uint8) bool {
 		if numGoroutines == 0 {
 			numGoroutines = 10
@@ -93,17 +93,17 @@ func TestProperty_MsgCounter_ThreadSafe(t *testing.T) {
 		if msgsPerGoroutine == 0 {
 			msgsPerGoroutine = 10
 		}
-		
+
 		temp := &WriteMessageHandler{}
 		sut := NewSender(temp)
 		senderImpl := sut.(*Sender)
-		
+
 		totalMessages := int(numGoroutines) * int(msgsPerGoroutine)
 		countersChan := make(chan model.MsgCounterType, totalMessages)
-		
+
 		var wg sync.WaitGroup
 		wg.Add(int(numGoroutines))
-		
+
 		for g := uint8(0); g < numGoroutines; g++ {
 			go func() {
 				defer wg.Done()
@@ -113,10 +113,10 @@ func TestProperty_MsgCounter_ThreadSafe(t *testing.T) {
 				}
 			}()
 		}
-		
+
 		wg.Wait()
 		close(countersChan)
-		
+
 		// Check uniqueness
 		seen := make(map[model.MsgCounterType]bool)
 		count := 0
@@ -127,10 +127,10 @@ func TestProperty_MsgCounter_ThreadSafe(t *testing.T) {
 			seen[counter] = true
 			count++
 		}
-		
+
 		return count == totalMessages
 	}
-	
+
 	if err := quick.Check(property, config); err != nil {
 		t.Error(err)
 	}
@@ -148,19 +148,19 @@ func TestProperty_MsgCounter_NoBackwardSkips(t *testing.T) {
 			values[1] = reflect.ValueOf(numMessages)
 		},
 	}
-	
+
 	property := func(startingPoint uint64, numMessages int) bool {
 		temp := &WriteMessageHandler{}
 		sut := NewSender(temp)
 		senderImpl := sut.(*Sender)
-		
+
 		// Set starting point
 		senderImpl.msgNum = startingPoint
-		
+
 		var prevCounter model.MsgCounterType
 		for i := 0; i < numMessages; i++ {
 			counter := senderImpl.getMsgCounter()
-			
+
 			if i > 0 {
 				// Check no backward skips (except at overflow boundary)
 				if *counter < prevCounter {
@@ -174,7 +174,7 @@ func TestProperty_MsgCounter_NoBackwardSkips(t *testing.T) {
 		}
 		return true
 	}
-	
+
 	if err := quick.Check(property, config); err != nil {
 		t.Error(err)
 	}
@@ -186,39 +186,39 @@ func TestProperty_MsgCounter_OverflowBehavior(t *testing.T) {
 	temp := &WriteMessageHandler{}
 	sut := NewSender(temp)
 	senderImpl := sut.(*Sender)
-	
+
 	testCases := []uint64{
 		math.MaxUint64 - 10,
 		math.MaxUint64 - 5,
 		math.MaxUint64 - 2,
 		math.MaxUint64 - 1,
 	}
-	
+
 	for _, startValue := range testCases {
 		// Reset sender with new starting value
 		senderImpl.msgNum = startValue
-		
+
 		// Generate counters until we cross the overflow boundary
 		var counters []model.MsgCounterType
 		for i := 0; i < 15; i++ {
 			counter := senderImpl.getMsgCounter()
 			counters = append(counters, *counter)
 		}
-		
+
 		// Find the overflow point
 		overflowFound := false
 		for i := 1; i < len(counters); i++ {
 			if counters[i] < counters[i-1] {
 				// Overflow detected
-				assert.Equal(t, model.MsgCounterType(math.MaxUint64), counters[i-1], 
+				assert.Equal(t, model.MsgCounterType(math.MaxUint64), counters[i-1],
 					"Counter before overflow should be max value")
-				assert.Equal(t, model.MsgCounterType(0), counters[i], 
+				assert.Equal(t, model.MsgCounterType(0), counters[i],
 					"Counter after overflow should be 0")
 				overflowFound = true
 				break
 			}
 		}
-		
+
 		if startValue >= math.MaxUint64-14 {
 			assert.True(t, overflowFound, "Overflow should have been detected for start value %d", startValue)
 		}
@@ -230,17 +230,17 @@ func TestProperty_MsgCounter_InitialValue(t *testing.T) {
 	config := &quick.Config{
 		MaxCount: 100,
 	}
-	
+
 	property := func(iterations uint8) bool {
 		if iterations == 0 {
 			iterations = 1
 		}
-		
+
 		for i := uint8(0); i < iterations; i++ {
 			temp := &WriteMessageHandler{}
 			sut := NewSender(temp)
 			senderImpl := sut.(*Sender)
-			
+
 			counter := senderImpl.getMsgCounter()
 			if *counter != 1 {
 				return false
@@ -248,7 +248,7 @@ func TestProperty_MsgCounter_InitialValue(t *testing.T) {
 		}
 		return true
 	}
-	
+
 	if err := quick.Check(property, config); err != nil {
 		t.Error(err)
 	}
@@ -259,17 +259,17 @@ func TestProperty_MsgCounter_ReasonableGaps(t *testing.T) {
 	temp := &WriteMessageHandler{}
 	sut := NewSender(temp)
 	senderImpl := sut.(*Sender)
-	
+
 	const numMessages = 1000
 	var prevCounter model.MsgCounterType
-	
+
 	for i := 0; i < numMessages; i++ {
 		counter := senderImpl.getMsgCounter()
-		
+
 		if i > 0 {
 			gap := *counter - prevCounter
 			// With atomic increment, gap should always be 1
-			assert.Equal(t, model.MsgCounterType(1), gap, 
+			assert.Equal(t, model.MsgCounterType(1), gap,
 				"Gap between consecutive counters should be 1")
 		}
 		prevCounter = *counter

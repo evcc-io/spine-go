@@ -201,12 +201,12 @@ func TestFilterType_Data(t *testing.T) {
 				Partial: &ElementTagType{},
 			},
 		}
-		
+
 		// Without function, should fail
 		data, err := filter.Data(nil)
 		assert.Error(t, err)
 		assert.Nil(t, data)
-		
+
 		// With cmd function, should succeed
 		cmdFunction := util.Ptr(FunctionType("nodeManagementDetailedDiscoveryData"))
 		data, err = filter.Data(cmdFunction)
@@ -216,7 +216,7 @@ func TestFilterType_Data(t *testing.T) {
 		assert.Nil(t, data.Selector)
 		assert.Nil(t, data.Elements)
 	})
-	
+
 	t.Run("filter with selector ignores cmd function", func(t *testing.T) {
 		// Create a filter with a selector - should use selector's function
 		filter := &FilterType{
@@ -227,7 +227,7 @@ func TestFilterType_Data(t *testing.T) {
 				MeasurementId: util.Ptr(MeasurementIdType(1)),
 			},
 		}
-		
+
 		// Even with a different cmd function, should use selector's function
 		cmdFunction := util.Ptr(FunctionType("differentFunction"))
 		data, err := filter.Data(cmdFunction)
@@ -236,7 +236,7 @@ func TestFilterType_Data(t *testing.T) {
 		assert.Equal(t, FunctionTypeMeasurementListData, *data.Function)
 		assert.NotNil(t, data.Selector)
 	})
-	
+
 	t.Run("nil cmd function handled gracefully", func(t *testing.T) {
 		// Partial filter without selectors and nil cmd function
 		filter := &FilterType{
@@ -244,12 +244,12 @@ func TestFilterType_Data(t *testing.T) {
 				Partial: &ElementTagType{},
 			},
 		}
-		
+
 		data, err := filter.Data(nil)
 		assert.Error(t, err)
 		assert.Nil(t, data)
 	})
-	
+
 	t.Run("empty cmd function handled gracefully", func(t *testing.T) {
 		// Partial filter without selectors and empty cmd function
 		filter := &FilterType{
@@ -257,7 +257,7 @@ func TestFilterType_Data(t *testing.T) {
 				Partial: &ElementTagType{},
 			},
 		}
-		
+
 		emptyFunction := util.Ptr(FunctionType(""))
 		data, err := filter.Data(emptyFunction)
 		assert.Error(t, err)

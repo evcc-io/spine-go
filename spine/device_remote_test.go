@@ -155,7 +155,7 @@ func Test_findFieldTypeByJSONTag(t *testing.T) {
 			structType: reflect.TypeOf(TestStruct{}),
 			jsonName:   "pointerField",
 			wantNil:    false,
-			wantKind:   reflect.Ptr,
+			wantKind:   reflect.Pointer,
 		},
 		{
 			name:       "slice field found",
@@ -247,7 +247,7 @@ func Test_findFieldTypeByJSONTag_WithModelTypes(t *testing.T) {
 	result = findFieldTypeByJSONTag(cmdType, "function")
 	assert.NotNil(t, result, "expected to find 'function' field in CmdType type")
 	if result != nil {
-		assert.Equal(t, reflect.Ptr, (*result).Kind())
+		assert.Equal(t, reflect.Pointer, (*result).Kind())
 	}
 
 	// Test with non-existent field

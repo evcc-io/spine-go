@@ -320,7 +320,7 @@ func TestSender_MsgCounter_ThreadSafety(t *testing.T) {
 
 	// Channel to collect all msgCounters
 	countersChan := make(chan model.MsgCounterType, totalMessages)
-	
+
 	// WaitGroup to synchronize goroutines
 	var wg sync.WaitGroup
 	wg.Add(numGoroutines)
@@ -387,8 +387,8 @@ func TestSender_MsgCounter_Uniqueness(t *testing.T) {
 
 	// Verify ascending order (allowing gaps per spec)
 	for i := 1; i < numMessages; i++ {
-		assert.Greater(t, counters[i], counters[i-1], 
-			"msgCounter at position %d (%d) should be greater than position %d (%d)", 
+		assert.Greater(t, counters[i], counters[i-1],
+			"msgCounter at position %d (%d) should be greater than position %d (%d)",
 			i, counters[i], i-1, counters[i-1])
 	}
 }
@@ -400,9 +400,9 @@ func TestSender_MsgCounter_StartingValue(t *testing.T) {
 		temp := &WriteMessageHandler{}
 		sut := NewSender(temp)
 		senderImpl := sut.(*Sender)
-		
+
 		counter := senderImpl.getMsgCounter()
-		assert.Equal(t, model.MsgCounterType(1), *counter, 
+		assert.Equal(t, model.MsgCounterType(1), *counter,
 			"First msgCounter for new sender %d should always be 1", i)
 	}
 }
@@ -412,21 +412,21 @@ func TestSender_MsgCounter_OverflowSimulation(t *testing.T) {
 	temp := &WriteMessageHandler{}
 	sut := NewSender(temp)
 	senderImpl := sut.(*Sender)
-	
+
 	// Set msgNum to max value - 1 to test overflow
 	maxValue := ^uint64(0) - 1 // 2^64-2
 	senderImpl.msgNum = maxValue
-	
+
 	// Next counter should be max value (2^64-1)
 	counter1 := senderImpl.getMsgCounter()
 	assert.Equal(t, model.MsgCounterType(maxValue+1), *counter1)
 	assert.Equal(t, model.MsgCounterType(18446744073709551615), *counter1)
-	
+
 	// Next counter should overflow to 0
 	counter2 := senderImpl.getMsgCounter()
-	assert.Equal(t, model.MsgCounterType(0), *counter2, 
+	assert.Equal(t, model.MsgCounterType(0), *counter2,
 		"msgCounter should overflow from max (2^64-1) to 0 per SPINE spec")
-	
+
 	// Verify continued counting after overflow
 	counter3 := senderImpl.getMsgCounter()
 	assert.Equal(t, model.MsgCounterType(1), *counter3)
