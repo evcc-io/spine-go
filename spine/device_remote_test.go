@@ -711,6 +711,54 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_MissingMandatoryElements()
 	}
 }
 
+// a repeated discovery updates a reused feature while other goroutines read it
+func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_ConcurrentRead() {
+	data := &model.NodeManagementDetailedDiscoveryDataType{
+		EntityInformation: []model.NodeManagementDetailedDiscoveryEntityInformationType{{
+			Description: &model.NetworkManagementEntityDescriptionDataType{
+				EntityAddress: &model.EntityAddressType{Entity: []model.AddressEntityType{2}},
+				EntityType:    util.Ptr(model.EntityTypeTypeHeatPumpAppliance),
+			},
+		}},
+		FeatureInformation: []model.NodeManagementDetailedDiscoveryFeatureInformationType{{
+			Description: &model.NetworkManagementFeatureDescriptionDataType{
+				FeatureAddress: &model.FeatureAddressType{
+					Entity:  []model.AddressEntityType{2},
+					Feature: util.Ptr(model.AddressFeatureType(1)),
+				},
+				FeatureType:      util.Ptr(model.FeatureTypeTypeMeasurement),
+				Role:             util.Ptr(model.RoleTypeServer),
+				Description:      util.Ptr(model.DescriptionType("measurement")),
+				MaxResponseDelay: util.Ptr(model.MaxResponseDelayType("PT5S")),
+				SupportedFunction: []model.FunctionPropertyType{{
+					Function:           util.Ptr(model.FunctionTypeMeasurementListData),
+					PossibleOperations: &model.PossibleOperationsType{Read: &model.PossibleOperationsReadType{}},
+				}},
+			},
+		}},
+	}
+
+	entities, err := s.remoteDevice.AddEntityAndFeatures(true, data, nil)
+	assert.Nil(s.T(), err)
+	feature := entities[0].FeatureOfTypeAndRole(model.FeatureTypeTypeMeasurement, model.RoleTypeServer)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 200 {
+			_ = feature.Description()
+			_ = feature.Operations()[model.FunctionTypeMeasurementListData]
+			_ = feature.MaxResponseDelayDuration()
+		}
+	}()
+
+	for range 200 {
+		_, err := s.remoteDevice.AddEntityAndFeatures(false, data, nil)
+		assert.Nil(s.T(), err)
+	}
+	<-done
+}
+
 func (s *DeviceRemoteSuite) Test_FeatureRemote_MaxResponseDelay() {
 	feature := NewFeatureRemote(1, s.remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeServer)
 	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())

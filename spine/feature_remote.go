@@ -20,6 +20,8 @@ type FeatureRemote struct {
 	functionDataMap  map[model.FunctionType]api.FunctionDataInterface
 	maxResponseDelay *time.Duration
 
+	// guards function data, and description, operations and max response delay,
+	// which a repeated detailed discovery updates while other goroutines read them
 	mux sync.Mutex
 }
 
@@ -76,25 +78,55 @@ func (r *FeatureRemote) UpdateData(persist bool, function model.FunctionType, da
 	return fd.UpdateDataAny(false, persist, data, filterPartial, filterDelete, &function)
 }
 
+func (r *FeatureRemote) Operations() map[model.FunctionType]api.OperationsInterface {
+	r.mux.Lock()
+	defer r.mux.Unlock()
+
+	return r.operations
+}
+
+func (r *FeatureRemote) Description() *model.DescriptionType {
+	r.mux.Lock()
+	defer r.mux.Unlock()
+
+	return r.description
+}
+
+func (r *FeatureRemote) SetDescription(d *model.DescriptionType) {
+	r.mux.Lock()
+	defer r.mux.Unlock()
+
+	r.description = d
+}
+
+// SetOperations replaces the operations map, so a map returned by Operations is never modified
 func (r *FeatureRemote) SetOperations(functions []model.FunctionPropertyType) {
-	r.operations = make(map[model.FunctionType]api.OperationsInterface)
+	operations := make(map[model.FunctionType]api.OperationsInterface)
 	for _, sf := range functions {
 		if sf.Function == nil || sf.PossibleOperations == nil {
 			continue
 		}
-		r.operations[*sf.Function] = NewOperations(
+		operations[*sf.Function] = NewOperations(
 			sf.PossibleOperations.Read != nil,
 			sf.PossibleOperations.Read != nil && sf.PossibleOperations.Read.Partial != nil,
 			sf.PossibleOperations.Write != nil,
 			sf.PossibleOperations.Write != nil && sf.PossibleOperations.Write.Partial != nil,
 		)
 	}
+
+	r.mux.Lock()
+	defer r.mux.Unlock()
+
+	r.operations = operations
 }
 
 func (r *FeatureRemote) SetMaxResponseDelay(delay *model.MaxResponseDelayType) {
 	if delay == nil {
 		return
 	}
+
+	r.mux.Lock()
+	defer r.mux.Unlock()
 
 	// only values larger than zero replace the default (PS 5.2.5.3)
 	r.maxResponseDelay = nil
@@ -111,6 +143,9 @@ func (r *FeatureRemote) SetMaxResponseDelay(delay *model.MaxResponseDelayType) {
 }
 
 func (r *FeatureRemote) MaxResponseDelayDuration() time.Duration {
+	r.mux.Lock()
+	defer r.mux.Unlock()
+
 	if r.maxResponseDelay != nil {
 		return *r.maxResponseDelay
 	}
