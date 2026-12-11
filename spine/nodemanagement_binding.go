@@ -55,6 +55,10 @@ func (r *NodeManagement) handleMsgBindingData(message *api.Message) error {
 func (r *NodeManagement) handleMsgBindingRequestCall(message *api.Message, data *model.NodeManagementBindingRequestCallType) error {
 	switch message.CmdClassifier {
 	case model.CmdClassifierTypeCall:
+		if req := data.BindingRequest; req == nil || req.ClientAddress == nil || req.ServerAddress == nil {
+			return errors.New("nodemanagement.handleBindingRequestCall: bindingRequest, clientAddress and serverAddress are required")
+		}
+
 		bindingMgr := r.Device().BindingManager()
 
 		createData := r.createBindingAddMissingDeviceAddresses(message, data.BindingRequest)
@@ -69,6 +73,10 @@ func (r *NodeManagement) handleMsgBindingRequestCall(message *api.Message, data 
 func (r *NodeManagement) handleMsgBindingDeleteCall(message *api.Message, data *model.NodeManagementBindingDeleteCallType) error {
 	switch message.CmdClassifier {
 	case model.CmdClassifierTypeCall:
+		if req := data.BindingDelete; req == nil || req.ClientAddress == nil || req.ServerAddress == nil {
+			return errors.New("nodemanagement.handleBindingDeleteCall: bindingDelete, clientAddress and serverAddress are required")
+		}
+
 		bindingMgr := r.Device().BindingManager()
 
 		deleteData := r.deleteBindingAddMissingDeviceAddresses(message, data.BindingDelete)
