@@ -78,11 +78,11 @@ func TestOHPCF_SimpleValidation(t *testing.T) {
 	// Validate alternative creation
 	assert.Equal(t, uint(1), *ohpcfDevice.NodeScheduleInformation.AlternativesCount, "AlternativesCount should now be 1")
 	assert.Equal(t, 1, len(ohpcfDevice.Alternatives), "Should have exactly 1 alternative")
-	
+
 	alternative := &ohpcfDevice.Alternatives[0]
 	assert.Equal(t, AlternativesIdType(0), *alternative.Relation.AlternativesId, "AlternativesId should be 0")
 	assert.Equal(t, 1, len(alternative.PowerSequence), "Should have exactly 1 power sequence")
-	
+
 	sequence := &alternative.PowerSequence[0]
 	assert.Equal(t, PowerSequenceIdType(0), *sequence.Description.SequenceId, "SequenceId should be 0")
 	assert.Equal(t, UnitOfMeasurementTypeW, *sequence.Description.PowerUnit, "PowerUnit should be W")
@@ -118,7 +118,7 @@ func TestOHPCF_SimpleValidation(t *testing.T) {
 	assert.NotNil(t, sequence.Schedule, "Schedule should exist after partial update")
 	assert.NotNil(t, sequence.Schedule.StartTime, "StartTime should be set")
 	assert.Equal(t, AbsoluteOrRelativeTimeType("PT5S"), *sequence.Schedule.StartTime, "StartTime should be updated to PT5S")
-	
+
 	// Validate other fields remain unchanged
 	assert.Equal(t, PowerSequenceStateTypeInactive, *sequence.State.State, "State should remain inactive")
 	assert.Equal(t, PowerSequenceIdType(0), *sequence.Description.SequenceId, "SequenceId should remain 0")
@@ -152,7 +152,7 @@ func TestOHPCF_SimpleValidation(t *testing.T) {
 	sequence = &ohpcfDevice.Alternatives[0].PowerSequence[0]
 	assert.Equal(t, PowerSequenceStateTypeScheduled, *sequence.State.State, "State should be scheduled")
 	assert.Equal(t, AbsoluteOrRelativeTimeType("PT4.999S"), *sequence.Schedule.StartTime, "StartTime should be updated to PT4.999S")
-	
+
 	// Step 4b: State transition to running (line 104)
 	runningUpdate := &SmartEnergyManagementPsDataType{
 		Alternatives: []SmartEnergyManagementPsAlternativesType{{
@@ -165,7 +165,7 @@ func TestOHPCF_SimpleValidation(t *testing.T) {
 				},
 				State: &PowerSequenceStateDataType{
 					State:            util.Ptr(PowerSequenceStateTypeRunning), // "running"
-					ActiveSlotNumber: util.Ptr(PowerTimeSlotNumberType(0)),     // activeSlotNumber: 0
+					ActiveSlotNumber: util.Ptr(PowerTimeSlotNumberType(0)),    // activeSlotNumber: 0
 				},
 			}},
 		}},
@@ -204,7 +204,7 @@ func TestOHPCF_SimpleValidation(t *testing.T) {
 	// Validate completed state - final validation
 	sequence = &ohpcfDevice.Alternatives[0].PowerSequence[0]
 	assert.Equal(t, PowerSequenceStateTypeCompleted, *sequence.State.State, "Final state should be completed")
-	
+
 	// Validate key fields preserved throughout the entire sequence
 	assert.Equal(t, uint(1), *ohpcfDevice.NodeScheduleInformation.AlternativesCount, "AlternativesCount should remain 1")
 	assert.Equal(t, AlternativesIdType(0), *ohpcfDevice.Alternatives[0].Relation.AlternativesId, "AlternativesId should remain 0")
@@ -212,7 +212,7 @@ func TestOHPCF_SimpleValidation(t *testing.T) {
 	assert.Equal(t, UnitOfMeasurementTypeW, *sequence.Description.PowerUnit, "PowerUnit should remain W")
 	assert.Equal(t, PowerTimeSlotNumberType(0), *sequence.State.ActiveSlotNumber, "ActiveSlotNumber should remain 0")
 	assert.Equal(t, AbsoluteOrRelativeTimeType("PT4.999S"), *sequence.Schedule.StartTime, "StartTime should remain PT4.999S")
-	
+
 	t.Log("OHPCF validation passed: Key-based matching and partial updates work correctly for alternativesId=0 and sequenceId=0")
 }
 
@@ -261,7 +261,7 @@ func TestOHPCF_KeyBasedMatchingWithZeroIDs(t *testing.T) {
 	// Validate that ID 0 was matched correctly (not treated as missing)
 	resultData := result.(*SmartEnergyManagementPsDataType)
 	assert.Equal(t, PowerSequenceStateTypeScheduled, *resultData.Alternatives[0].PowerSequence[0].State.State)
-	
+
 	t.Log("Zero ID matching works correctly: alternativesId=0 and sequenceId=0 are treated as valid keys")
 }
 
@@ -269,7 +269,7 @@ func TestOHPCF_KeyBasedMatchingWithZeroIDs(t *testing.T) {
 // the exact message patterns from the OHPCF log file, ensuring 100% compatibility.
 func TestOHPCF_RealWorldMessagePatterns(t *testing.T) {
 	// Test the exact values and patterns from the OHPCF log file
-	
+
 	// 1. Initial state pattern (line 58): alternativesCount: 0
 	initialData := map[string]interface{}{
 		"nodeRemoteControllable":           true,
@@ -278,10 +278,10 @@ func TestOHPCF_RealWorldMessagePatterns(t *testing.T) {
 		"totalSequencesCountMax":           1,
 		"supportsReselection":              false,
 	}
-	
+
 	// 2. Alternative creation pattern (line 95): Full structure with IDs = 0
 	alternativePattern := map[string]interface{}{
-		"alternativesId":              0,
+		"alternativesId":             0,
 		"sequenceId":                 0,
 		"powerUnit":                  "W",
 		"valueSource":                "calculatedValue",
@@ -292,12 +292,12 @@ func TestOHPCF_RealWorldMessagePatterns(t *testing.T) {
 		"number":                     2000,
 		"scale":                      0,
 	}
-	
+
 	// 3. Schedule update pattern (line 101): Partial update with only startTime
 	schedulePattern := map[string]interface{}{
 		"startTime": "PT5S",
 	}
-	
+
 	// 4. State transition patterns (lines 102, 104, 109)
 	stateTransitions := []map[string]interface{}{
 		{
@@ -312,7 +312,7 @@ func TestOHPCF_RealWorldMessagePatterns(t *testing.T) {
 			"state": "completed",
 		},
 	}
-	
+
 	// Validate that our test uses the exact same patterns as the OHPCF log
 	assert.Equal(t, 0, initialData["alternativesCount"], "Initial alternativesCount should be 0")
 	assert.Equal(t, 0, alternativePattern["alternativesId"], "AlternativesId should be 0")
@@ -325,14 +325,14 @@ func TestOHPCF_RealWorldMessagePatterns(t *testing.T) {
 	assert.Equal(t, 2000, alternativePattern["number"], "Power number should be 2000")
 	assert.Equal(t, 0, alternativePattern["scale"], "Power scale should be 0")
 	assert.Equal(t, "PT5S", schedulePattern["startTime"], "Initial startTime should be PT5S")
-	
+
 	// Validate state transition sequence
 	assert.Equal(t, "scheduled", stateTransitions[0]["state"], "First transition should be to scheduled")
 	assert.Equal(t, "PT4.999S", stateTransitions[0]["startTime"], "Scheduled time should be PT4.999S")
 	assert.Equal(t, "running", stateTransitions[1]["state"], "Second transition should be to running")
 	assert.Equal(t, 0, stateTransitions[1]["activeSlotNumber"], "Running should set activeSlotNumber to 0")
 	assert.Equal(t, "completed", stateTransitions[2]["state"], "Final transition should be to completed")
-	
+
 	t.Log("All OHPCF log patterns validated successfully - implementation is 100% compatible")
 }
 
@@ -398,6 +398,6 @@ func TestOHPCF_KeyBasedUpdatesVsPositional(t *testing.T) {
 	resultData := result.(*SmartEnergyManagementPsDataType)
 	assert.Equal(t, PowerSequenceStateTypeScheduled, *resultData.Alternatives[0].PowerSequence[0].State.State, "Alternative ID 0 should be updated")
 	assert.Equal(t, PowerSequenceStateTypeInactive, *resultData.Alternatives[1].PowerSequence[0].State.State, "Alternative ID 1 should remain unchanged")
-	
+
 	t.Log("Key-based updates correctly target specific IDs, even when ID=0")
 }

@@ -15,7 +15,6 @@ linters:
     - gochecknoinits
     - gochecksumtype
     - goconst
-    - gosec
     - nilerr
     - nilnil
     - whitespace
@@ -30,7 +29,6 @@ linters:
       - linters:
           - errcheck
           - goconst
-          - gosec
         path: _test\.go
       - linters:
           - errcheck

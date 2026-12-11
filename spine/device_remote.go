@@ -131,10 +131,6 @@ func (d *DeviceRemote) FeatureByAddress(address *model.FeatureAddressType) api.F
 
 // Get the feature for a given entity, feature type and feature role
 func (r *DeviceRemote) FeatureByEntityTypeAndRole(entity api.EntityRemoteInterface, featureType model.FeatureTypeType, role model.RoleType) api.FeatureRemoteInterface {
-	if len(r.entities) < 1 {
-		return nil
-	}
-
 	r.entitiesMutex.Lock()
 	defer r.entitiesMutex.Unlock()
 
@@ -180,6 +176,9 @@ func (d *DeviceRemote) UseCases() []model.UseCaseInformationDataType {
 	entity := d.Entity(DeviceInformationAddressEntity)
 
 	nodemgmt := d.FeatureByEntityTypeAndRole(entity, model.FeatureTypeTypeNodeManagement, model.RoleTypeSpecial)
+	if nodemgmt == nil {
+		return nil
+	}
 
 	data, ok := nodemgmt.DataCopy(model.FunctionTypeNodeManagementUseCaseData).(*model.NodeManagementUseCaseDataType)
 	if ok && data != nil {
@@ -353,7 +352,7 @@ func fixupSliceFields(jsonData []byte) []byte {
 // modelType is the expected Go type for this level of the structure.
 func fixupSliceFieldsRecursive(v interface{}, modelType reflect.Type) interface{} {
 	// Dereference pointer types
-	for modelType.Kind() == reflect.Ptr {
+	for modelType.Kind() == reflect.Pointer {
 		modelType = modelType.Elem()
 	}
 
@@ -368,7 +367,7 @@ func fixupSliceFieldsRecursive(v interface{}, modelType reflect.Type) interface{
 				if fieldType != nil {
 					// Check if this field is a slice and the value is an empty map
 					actualFieldType := *fieldType
-					for actualFieldType.Kind() == reflect.Ptr {
+					for actualFieldType.Kind() == reflect.Pointer {
 						actualFieldType = actualFieldType.Elem()
 					}
 
@@ -421,7 +420,7 @@ func fixupSliceFieldsRecursive(v interface{}, modelType reflect.Type) interface{
 
 // findFieldTypeByJSONTag finds a struct field by its JSON tag name and returns its type.
 func findFieldTypeByJSONTag(structType reflect.Type, jsonName string) *reflect.Type {
-	for structType.Kind() == reflect.Ptr {
+	for structType.Kind() == reflect.Pointer {
 		structType = structType.Elem()
 	}
 

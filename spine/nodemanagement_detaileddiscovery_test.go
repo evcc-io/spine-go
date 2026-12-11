@@ -7,6 +7,7 @@ import (
 
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
+	"github.com/evcc-io/spine-go/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 )
@@ -284,6 +285,34 @@ func (s *NodeManagementSuite) TestSubscriptionRequestCall_BeforeDetailedDiscover
 	assert.Equal(s.T(), 1, len(subscriptionsOnFeature))
 }
 
+// an early subscription request from a remote feature which is not known before
+// discovery is deferred alike (SPINE IG Protocol and Resource Guidelines 2.3)
+func (s *NodeManagementSuite) TestSubscriptionRequestCall_BeforeDetailedDiscoveryFromClientFeature() {
+	server := s.addDeviceDiagnosisServer()
+
+	var datagram model.Datagram
+	assert.Nil(s.T(), json.Unmarshal(loadFileData(s.T(), nm_subscriptionRequestCall_recv_call_early_path), &datagram))
+	datagram.Datagram.Header.AddressSource.Entity = []model.AddressEntityType{1}
+	datagram.Datagram.Header.AddressSource.Feature = util.Ptr(model.AddressFeatureType(2))
+	msg, err := json.Marshal(datagram)
+	assert.Nil(s.T(), err)
+
+	// Act
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage(msg)
+
+	// Assert: neither answered nor rejected yet
+	assert.Nil(s.T(), s.writeHandler.ResultWithReference(msgCounter))
+
+	// Act
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	// Assert: processed and acknowledged with the delayed result
+	waitForAck(s.T(), msgCounter, s.writeHandler)
+
+	subscriptionsOnFeature := s.sut.SubscriptionManager().SubscriptionsForFeatureAddress(*server.Address())
+	assert.Equal(s.T(), 1, len(subscriptionsOnFeature))
+}
+
 // a binding request arriving before the detailed discovery reply is deferred alike
 func (s *NodeManagementSuite) TestBindingRequestCall_BeforeDetailedDiscovery() {
 	server := s.addDeviceDiagnosisServer()
@@ -448,4 +477,27 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyFromCertificationR
 		loadFileData(s.T(), "./testdata/nm_detaileddiscoverydata_recv_notify_cert_data005.json"))
 
 	assertNotifyAcknowledged(s.T(), s.writeHandler, msgCounter)
+}
+
+// a notify removing entity 0 must not remove the DeviceInformation entity with the primary NodeManagement
+func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyRemoveEntityZero() {
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	var dg model.Datagram
+	assert.NoError(s.T(), json.Unmarshal(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_notify_remove_file_path), &dg))
+	dg.Datagram.Payload.Cmd[0].NodeManagementDetailedDiscoveryData.EntityInformation = []model.NodeManagementDetailedDiscoveryEntityInformationType{{
+		Description: &model.NetworkManagementEntityDescriptionDataType{
+			EntityAddress:   &model.EntityAddressType{Entity: []model.AddressEntityType{0}},
+			EntityType:      util.Ptr(model.EntityTypeTypeDeviceInformation),
+			LastStateChange: util.Ptr(model.NetworkManagementStateChangeTypeRemoved),
+		},
+	}}
+	msg, err := json.Marshal(dg)
+	assert.NoError(s.T(), err)
+
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage(msg)
+	waitForAck(s.T(), msgCounter, s.writeHandler)
+
+	assert.NotNil(s.T(), s.remoteDevice.Entity(DeviceInformationAddressEntity))
+	assert.NotPanics(s.T(), func() { s.remoteDevice.UseCases() })
 }

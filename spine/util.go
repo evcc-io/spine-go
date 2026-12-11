@@ -9,7 +9,7 @@ import (
 	"github.com/evcc-io/spine-go/model"
 )
 
-var notFoundError = errors.New("data not found")
+var errNotFound = errors.New("data not found")
 
 // check if a client or server feature address matches
 // a combination of a deviceAddress and entityAddress
@@ -93,18 +93,18 @@ func dataCopyOfType[T any](rdata any) (T, error) {
 	x := any(*new(T))
 
 	if rdata == nil {
-		return x.(T), notFoundError
+		return x.(T), errNotFound
 	}
 
 	v := reflect.ValueOf(rdata)
 	kind := v.Kind()
-	if kind == reflect.Ptr && v.IsNil() {
-		return x.(T), notFoundError
+	if kind == reflect.Pointer && v.IsNil() {
+		return x.(T), errNotFound
 	}
 
 	data, ok := rdata.(T)
 	if !ok {
-		return x.(T), notFoundError
+		return x.(T), errNotFound
 	}
 
 	return data, nil
