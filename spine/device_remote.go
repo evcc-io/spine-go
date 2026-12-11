@@ -52,7 +52,7 @@ var _ shipapi.ShipConnectionDataReaderInterface = (*DeviceRemote)(nil)
 // processing incoming SPINE message from the associated SHIP connection
 func (d *DeviceRemote) HandleShipPayloadMessage(message []byte) {
 	if _, err := d.HandleSpineMesssage(message); err != nil {
-		logging.Log().Errorf("error handling spine message", err)
+		logging.Log().Errorf("error handling spine message: %v", err)
 	}
 }
 
@@ -226,6 +226,9 @@ func (d *DeviceRemote) AddEntityAndFeatures(
 
 		entity := d.Entity(entityAddress)
 		if entity == nil {
+			if ei.Description.EntityType == nil {
+				return nil, errors.New("nodemanagement.replyDetailedDiscoveryData: invalid EntityInformation.Description.EntityType")
+			}
 			entity = d.addNewEntity(*ei.Description.EntityType, entityAddress)
 			rEntites = append(rEntites, entity)
 		}
@@ -248,7 +251,8 @@ func (d *DeviceRemote) AddEntityAndFeatures(
 		entity.RemoveAllFeatures()
 
 		for _, fi := range data.FeatureInformation {
-			if reflect.DeepEqual(fi.Description.FeatureAddress.Entity, entityAddress) {
+			if fi.Description != nil && fi.Description.FeatureAddress != nil &&
+				reflect.DeepEqual(fi.Description.FeatureAddress.Entity, entityAddress) {
 				if f, ok := unmarshalFeature(entity, fi); ok {
 					if old := matchingFeature(existing, f); old != nil {
 						old.SetDescription(fi.Description.Description)
@@ -301,7 +305,8 @@ func unmarshalFeature(entity api.EntityRemoteInterface,
 
 	fid := featureData.Description
 
-	if fid == nil {
+	if fid == nil || fid.FeatureAddress == nil || fid.FeatureAddress.Feature == nil ||
+		fid.FeatureType == nil || fid.Role == nil {
 		return nil, false
 	}
 

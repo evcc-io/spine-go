@@ -1,0 +1,47 @@
+{
+    "datagram": {
+        "header": {
+            "specificationVersion": "1.2.0",
+            "addressSource": {
+                "device": "Wallbox",
+                "entity": [
+                    0
+                ],
+                "feature": 0
+            },
+            "addressDestination": {
+                "entity": [
+                    0
+                ],
+                "feature": 0
+            },
+            "msgCounter": 7,
+            "cmdClassifier": "call",
+            "ackRequest": true
+        },
+        "payload": {
+            "cmd": [
+                {
+                    "nodeManagementSubscriptionDeleteCall": {
+                        "subscriptionDelete": {
+                            "clientAddress": {
+                                "device": "Wallbox",
+                                "entity": [
+                                    1
+                                ],
+                                "feature": 2
+                            },
+                            "serverAddress": {
+                                "device": "TestDeviceAddress",
+                                "entity": [
+                                    1
+                                ],
+                                "feature": 1
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}
