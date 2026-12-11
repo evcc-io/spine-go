@@ -103,7 +103,7 @@ func (r *FeatureRemote) SetDescription(d *model.DescriptionType) {
 func (r *FeatureRemote) SetOperations(functions []model.FunctionPropertyType) {
 	operations := make(map[model.FunctionType]api.OperationsInterface)
 	for _, sf := range functions {
-		if sf.PossibleOperations == nil {
+		if sf.Function == nil || sf.PossibleOperations == nil {
 			continue
 		}
 		operations[*sf.Function] = NewOperations(
