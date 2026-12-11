@@ -390,15 +390,19 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 	// Note: Commands without filters don't require strict function validation
 	// The security risk (type confusion) only exists when filters are present
 
-	// a request for a remote device which is not discovered yet is processed and
-	// answered once its detailed discovery reply arrives. This is checked before the
-	// remote feature lookup, as the source feature is only known after discovery.
-	if cmdClassifier != nil && localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(&api.Message{
+	message := &api.Message{
 		RequestHeader: &datagram.Header,
 		Cmd:           cmd,
-		CmdClassifier: *cmdClassifier,
+		FilterPartial: filterPartial,
+		FilterDelete:  filterDelete,
 		DeviceRemote:  remoteDevice,
-	}) {
+	}
+	if cmdClassifier != nil {
+		message.CmdClassifier = *cmdClassifier
+	}
+
+	// defer requests of not yet discovered remote devices; checked before the feature lookup as the source feature is unknown until then
+	if cmdClassifier != nil && localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(message) {
 		return nil
 	}
 
@@ -408,19 +412,10 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 		return fmt.Errorf("invalid remote feature address: '%s'", datagram.Header.AddressSource)
 	}
 
-	message := &api.Message{
-		RequestHeader: &datagram.Header,
-		Cmd:           cmd,
-		FilterPartial: filterPartial,
-		FilterDelete:  filterDelete,
-		FeatureRemote: remoteFeature,
-		EntityRemote:  remoteEntity,
-		DeviceRemote:  remoteDevice,
-	}
+	message.FeatureRemote = remoteFeature
+	message.EntityRemote = remoteEntity
 
-	if cmdClassifier != nil {
-		message.CmdClassifier = *cmdClassifier
-	} else {
+	if cmdClassifier == nil {
 		errorMessage := "cmdClassifier may not be empty"
 
 		_ = remoteFeature.Device().Sender().ResultError(message.RequestHeader, destAddr, model.NewErrorType(model.ErrorNumberTypeDestinationUnknown, errorMessage))
