@@ -618,6 +618,14 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_KeepsFeatureData() {
 	assert.NotNil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer))
 }
 
+func (s *DeviceRemoteSuite) Test_Usecases_WithoutNodeManagement() {
+	s.remoteDevice.RemoveEntityByAddress(DeviceInformationAddressEntity)
+
+	assert.NotPanics(s.T(), func() {
+		assert.Nil(s.T(), s.remoteDevice.UseCases())
+	})
+}
+
 func (s *DeviceRemoteSuite) Test_FeatureByEntityTypeAndRole_ConcurrentAddEntity() {
 	var wg sync.WaitGroup
 	wg.Add(1)
