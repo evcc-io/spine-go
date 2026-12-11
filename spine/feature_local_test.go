@@ -1394,3 +1394,46 @@ func (s *LocalFeatureTestSuite) Test_RemoteResponseCallbackRemovedOnDisconnect()
 	assert.Nil(s.T(), s.localFeature.HandleMessage(s.resultMsg(s.remoteServerFeature, 5)))
 	assert.Never(s.T(), func() bool { return len(called) > 0 }, 50*time.Millisecond, 10*time.Millisecond)
 }
+
+func (s *LocalFeatureTestSuite) Test_Write_Callback_Two_CleanCachesConcurrently() {
+	tempLSFWrite := s.localServerFeatureWrite
+	// pending writes must not time out during the test
+	tempLSFWrite.SetWriteApprovalTimeout(time.Hour)
+
+	// approvals are given manually below, a second approval is never sent
+	cb := func(msg *api.Message) {}
+	tempLSFWrite.AddWriteApprovalCallback(cb)
+	tempLSFWrite.AddWriteApprovalCallback(cb)
+
+	const writes = 100
+	msgs := make([]*api.Message, writes)
+	for i := range msgs {
+		msgs[i] = &api.Message{
+			RequestHeader: &model.HeaderType{
+				MsgCounter: util.Ptr(model.MsgCounterType(i + 1)),
+			},
+			CmdClassifier: model.CmdClassifierTypeWrite,
+			FeatureRemote: s.remoteSubFeature,
+			DeviceRemote:  s.remoteSubFeature.Device(),
+			Cmd: model.CmdType{
+				LoadControlLimitListData: &model.LoadControlLimitListDataType{},
+			},
+		}
+		assert.Nil(s.T(), tempLSFWrite.HandleMessage(msgs[i]))
+	}
+
+	ski := s.remoteSubFeature.Device().Ski()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range writes {
+			tempLSFWrite.CleanWriteApprovalCaches(ski)
+		}
+	}()
+
+	result := model.ErrorType{ErrorNumber: 0}
+	for _, msg := range msgs {
+		tempLSFWrite.ApproveOrDenyWrite(msg, result)
+	}
+	<-done
+}
