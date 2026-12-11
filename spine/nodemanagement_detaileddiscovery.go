@@ -140,7 +140,9 @@ func (r *NodeManagement) provideDetailedDiscoveryDiffForFullNotify(message *api.
 
 			// report changed features as modification of the entity
 			if changes := featureChanges(remoteDevice.Entity(address.Entity), data.FeatureInformation); len(changes) > 0 {
-				entity.Description.LastStateChange = util.Ptr(model.NetworkManagementStateChangeTypeModified)
+				desc := *entity.Description
+				desc.LastStateChange = util.Ptr(model.NetworkManagementStateChangeTypeModified)
+				entity.Description = &desc
 				updatedEntityInformation = append(updatedEntityInformation, entity)
 				modifiedFeatureInformation = append(modifiedFeatureInformation, changes...)
 			}
@@ -209,7 +211,9 @@ func featureChanges(entity api.EntityRemoteInterface, featureInformation []model
 		}
 
 		if f := entity.FeatureOfAddress(fid.FeatureAddress.Feature); f == nil || f.Type() != *fid.FeatureType || f.Role() != *fid.Role {
-			fid.LastStateChange = util.Ptr(model.NetworkManagementStateChangeTypeAdded)
+			desc := *fid
+			desc.LastStateChange = util.Ptr(model.NetworkManagementStateChangeTypeAdded)
+			fi.Description = &desc
 			changes = append(changes, fi)
 		}
 	}
