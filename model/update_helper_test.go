@@ -85,12 +85,12 @@ func TestSortData_NoTags(t *testing.T) {
 		Field1 string
 		Field2 int
 	}
-	
+
 	input := []NoTagStruct{
 		{Field1: "b", Field2: 2},
 		{Field1: "a", Field2: 1},
 	}
-	
+
 	result := model.SortData(input)
 	// Should return unchanged when no tags present
 	assert.Equal(t, input, result)
@@ -109,7 +109,7 @@ func TestSortData_DifferentFieldCounts(t *testing.T) {
 			ParameterId:            util.Ptr(model.ElectricalConnectionParameterIdType(2)),
 		},
 	}
-	
+
 	expected := []model.ElectricalConnectionParameterDescriptionDataType{
 		{
 			ElectricalConnectionId: util.Ptr(model.ElectricalConnectionIdType(1)),
@@ -120,7 +120,7 @@ func TestSortData_DifferentFieldCounts(t *testing.T) {
 			ParameterId:            util.Ptr(model.ElectricalConnectionParameterIdType(1)),
 		},
 	}
-	
+
 	result := model.SortData(input)
 	assert.Equal(t, expected, result)
 }
@@ -134,16 +134,16 @@ func TestRemoveElementFromItem_EdgeCases(t *testing.T) {
 			Value:         util.Ptr(model.ScaledNumberType{Number: util.Ptr(model.NumberType(100))}),
 			ValueSource:   util.Ptr(model.MeasurementValueSourceTypeMeasuredValue),
 		}
-		
+
 		// Element specifying which fields to remove (non-nil fields get removed)
 		element := &model.MeasurementDataType{
 			MeasurementId: util.Ptr(model.MeasurementIdType(1)), // non-nil, so remove this field
-			Value:         nil, // nil, so don't remove
-			ValueSource:   nil, // nil, so don't remove
+			Value:         nil,                                  // nil, so don't remove
+			ValueSource:   nil,                                  // nil, so don't remove
 		}
-		
+
 		model.RemoveElementFromItem(item, element)
-		
+
 		// MeasurementId should be removed (was non-nil in element)
 		assert.Nil(t, item.MeasurementId)
 		// Value and ValueSource should remain (were nil in element)
@@ -157,13 +157,13 @@ func TestRemoveElementFromItem_EdgeCases(t *testing.T) {
 			MeasurementId: util.Ptr(model.MeasurementIdType(1)),
 			Timestamp:     model.NewAbsoluteOrRelativeTimeTypeFromDuration(10),
 		}
-		
+
 		element := &model.MeasurementDataType{
 			Timestamp: model.NewAbsoluteOrRelativeTimeTypeFromDuration(10),
 		}
-		
+
 		model.RemoveElementFromItem(item, element)
-		
+
 		// Timestamp should be removed
 		assert.Nil(t, item.Timestamp)
 		// MeasurementId should remain
@@ -178,9 +178,9 @@ func TestCopyNonNilDataFromItemToItem_EdgeCases(t *testing.T) {
 		dest := &model.MeasurementDataType{
 			MeasurementId: util.Ptr(model.MeasurementIdType(1)),
 		}
-		
+
 		model.CopyNonNilDataFromItemToItem(source, dest)
-		
+
 		// Destination should be unchanged
 		assert.NotNil(t, dest.MeasurementId)
 		assert.Equal(t, model.MeasurementIdType(1), *dest.MeasurementId)
@@ -191,7 +191,7 @@ func TestCopyNonNilDataFromItemToItem_EdgeCases(t *testing.T) {
 			MeasurementId: util.Ptr(model.MeasurementIdType(1)),
 		}
 		var dest *model.MeasurementDataType
-		
+
 		// Should not panic
 		model.CopyNonNilDataFromItemToItem(source, dest)
 	})
@@ -207,14 +207,14 @@ func TestCopyNonNilDataFromItemToItem_EdgeCases(t *testing.T) {
 			MeasurementId: util.Ptr(model.MeasurementIdType(2)),
 			Value:         util.Ptr(model.ScaledNumberType{Number: util.Ptr(model.NumberType(200))}),
 		}
-		
+
 		dest := &model.MeasurementDataType{
 			MeasurementId: util.Ptr(model.MeasurementIdType(1)),
 			Value:         util.Ptr(model.ScaledNumberType{Number: util.Ptr(model.NumberType(100))}),
 		}
-		
+
 		model.CopyNonNilDataFromItemToItem(source, dest)
-		
+
 		// All non-nil fields from source should be copied
 		assert.Equal(t, model.MeasurementIdType(2), *dest.MeasurementId)
 		assert.Equal(t, model.NumberType(200), *dest.Value.Number)
@@ -225,7 +225,7 @@ func TestCopyNonNilDataFromItemToItem_EdgeCases(t *testing.T) {
 func TestIsFieldValueNil_Coverage(t *testing.T) {
 	// We can't directly test isFieldValueNil as it's not exported
 	// But we can test it through nonNilElementNames behavior
-	
+
 	t.Run("Various nil types through RemoveElementFromItem", func(t *testing.T) {
 		// Test with different kinds of nil values
 		item := &model.MeasurementDataType{
@@ -234,17 +234,17 @@ func TestIsFieldValueNil_Coverage(t *testing.T) {
 			Value:         util.Ptr(model.ScaledNumberType{Number: util.Ptr(model.NumberType(100))}),
 			ValueState:    util.Ptr(model.MeasurementValueStateTypeNormal),
 		}
-		
+
 		// Element with some nil and some non-nil fields
 		element := &model.MeasurementDataType{
-			MeasurementId: nil, // nil - should not remove from item
+			MeasurementId: nil,                                                 // nil - should not remove from item
 			Timestamp:     model.NewAbsoluteOrRelativeTimeTypeFromDuration(10), // non-nil - should remove from item
-			Value:         nil, // nil - should not remove from item
-			ValueState:    util.Ptr(model.MeasurementValueStateTypeNormal), // non-nil - should remove from item
+			Value:         nil,                                                 // nil - should not remove from item
+			ValueState:    util.Ptr(model.MeasurementValueStateTypeNormal),     // non-nil - should remove from item
 		}
-		
+
 		model.RemoveElementFromItem(item, element)
-		
+
 		// Only Timestamp and ValueState should be removed (they were non-nil in element)
 		assert.NotNil(t, item.MeasurementId)
 		assert.Nil(t, item.Timestamp) // Should be removed
@@ -260,24 +260,24 @@ func TestFieldValueNilTypes(t *testing.T) {
 		item := &model.LoadControlLimitListDataType{
 			LoadControlLimitData: []model.LoadControlLimitDataType{
 				{
-					LimitId: util.Ptr(model.LoadControlLimitIdType(1)),
+					LimitId:       util.Ptr(model.LoadControlLimitIdType(1)),
 					IsLimitActive: util.Ptr(true),
 				},
 			},
 		}
-		
+
 		element := &model.LoadControlLimitListDataType{
 			LoadControlLimitData: nil, // nil slice
 		}
-		
+
 		// Using a wrapper to test slice handling
 		type wrapper struct {
 			Data *model.LoadControlLimitListDataType
 		}
-		
+
 		w := &wrapper{Data: item}
 		e := &wrapper{Data: element}
-		
+
 		// This won't directly remove but tests the nil check path
 		model.RemoveElementFromItem(w, e)
 	})

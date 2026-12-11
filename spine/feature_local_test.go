@@ -1062,7 +1062,7 @@ func (s *LocalFeatureTestSuite) Test_Read_WithPartialFilter_ReturnsFullData() {
 		FilterPartial: partialFilter,
 		Cmd: model.CmdType{
 			LoadControlLimitListData: &model.LoadControlLimitListDataType{},
-			Filter: []model.FilterType{*partialFilter},
+			Filter:                   []model.FilterType{*partialFilter},
 		},
 	}
 
@@ -1131,7 +1131,7 @@ func (s *LocalFeatureTestSuite) Test_Read_WithSelectorFilter_ReturnsAllData() {
 		FilterPartial: selectorFilter,
 		Cmd: model.CmdType{
 			LoadControlLimitListData: &model.LoadControlLimitListDataType{},
-			Filter: []model.FilterType{*selectorFilter},
+			Filter:                   []model.FilterType{*selectorFilter},
 		},
 	}
 
@@ -1197,7 +1197,7 @@ func (s *LocalFeatureTestSuite) Test_Read_WithCombinedFilters_ReturnsFullData() 
 		FilterPartial: combinedFilter,
 		Cmd: model.CmdType{
 			LoadControlLimitListData: &model.LoadControlLimitListDataType{},
-			Filter: []model.FilterType{*combinedFilter},
+			Filter:                   []model.FilterType{*combinedFilter},
 		},
 	}
 
@@ -1257,7 +1257,7 @@ func (s *LocalFeatureTestSuite) Test_Read_WithPartialFilter_NoErrors() {
 		FilterPartial: partialFilter,
 		Cmd: model.CmdType{
 			LoadControlLimitListData: &model.LoadControlLimitListDataType{},
-			Filter: []model.FilterType{*partialFilter},
+			Filter:                   []model.FilterType{*partialFilter},
 		},
 	}
 
@@ -1272,7 +1272,7 @@ func (s *LocalFeatureTestSuite) Test_Read_WithPartialFilter_NoErrors() {
 // Test that partial read capability is correctly reported as false
 func (s *LocalFeatureTestSuite) Test_Operations_NoPartialReadSupport() {
 	operations := s.localServerFeatureWrite.Operations()
-	
+
 	// Verify that partial read is not supported
 	operation, exists := operations[s.serverWriteFunction]
 	assert.True(s.T(), exists)

@@ -161,7 +161,6 @@ func makeFullTimeSlot(slotNum PowerTimeSlotNumberType, boolFlag bool) SmartEnerg
 // TestDeepCopy_AllFields verifies that deepCopy produces a value-identical,
 // fully-independent copy of a SmartEnergyManagementPsDataType.
 func TestDeepCopy_AllFields(t *testing.T) {
-
 	// --- sub-test 1: every field value matches the original ---
 	t.Run("all_fields_present_and_equal", func(t *testing.T) {
 		original := makeAllFieldsData()

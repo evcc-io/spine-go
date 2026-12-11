@@ -301,7 +301,7 @@ func fieldNamesWithEEBusTag(tag EEBusTag, item any) []string {
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Field(i)
 		// Only process pointer fields (SPINE protocol requirement)
-		if f.Kind() != reflect.Ptr {
+		if f.Kind() != reflect.Pointer {
 			continue
 		}
 
@@ -510,7 +510,7 @@ func hasOnlySingleKey(item any, keyField string) bool {
 		// Determine if field contains data based on its type
 		hasValue := false
 		switch field.Kind() {
-		case reflect.Ptr:
+		case reflect.Pointer:
 			// Pointer fields: check for non-nil
 			hasValue = !field.IsNil()
 		case reflect.Slice, reflect.Map:
@@ -612,7 +612,7 @@ func hasPrimaryKeyOnlyNew(item any, primaryKeyFields []string) bool {
 		// Determine if field contains meaningful data
 		hasValue := false
 		switch field.Kind() {
-		case reflect.Ptr:
+		case reflect.Pointer:
 			// Pointer types: non-nil indicates value
 			hasValue = !field.IsNil()
 		case reflect.Slice, reflect.Map:
@@ -798,7 +798,7 @@ func SortData[T any](data []T) []T {
 		for _, fieldName := range keys {
 			f1 := item1V.FieldByName(fieldName)
 			f2 := item2V.FieldByName(fieldName)
-			if f1.Type().Kind() != reflect.Ptr || f2.Type().Kind() != reflect.Ptr {
+			if f1.Type().Kind() != reflect.Pointer || f2.Type().Kind() != reflect.Pointer {
 				return false
 			}
 
@@ -1033,7 +1033,7 @@ func isFieldValueNil(field interface{}) bool {
 	}
 
 	switch reflect.TypeOf(field).Kind() {
-	case reflect.Ptr, reflect.Map, reflect.Array, reflect.Chan, reflect.Slice:
+	case reflect.Pointer, reflect.Map, reflect.Array, reflect.Chan, reflect.Slice:
 		return reflect.ValueOf(field).IsNil()
 	default:
 		return false
