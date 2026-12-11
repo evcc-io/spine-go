@@ -50,11 +50,11 @@ func TestSmartEnergyManagementPsDataType_PersistFlagBehavior(t *testing.T) {
 		// Assert
 		assert.True(t, success)
 		assert.NotNil(t, result)
-		
+
 		// Original SHOULD be modified when persist=true
 		assert.Equal(t, PowerSequenceStateTypeRunning, *original.Alternatives[0].PowerSequence[0].State.State,
 			"Original should be modified when persist=true")
-		
+
 		// Result should point to the modified original
 		resultData := result.(*SmartEnergyManagementPsDataType)
 		assert.Equal(t, PowerSequenceStateTypeRunning, *resultData.Alternatives[0].PowerSequence[0].State.State)
@@ -101,11 +101,11 @@ func TestSmartEnergyManagementPsDataType_PersistFlagBehavior(t *testing.T) {
 		// Assert
 		assert.True(t, success)
 		assert.NotNil(t, result)
-		
+
 		// Original should NOT be modified when persist=false
 		assert.Equal(t, PowerSequenceStateTypeInactive, *original.Alternatives[0].PowerSequence[0].State.State,
 			"Original should NOT be modified when persist=false")
-		
+
 		// Result should be a new instance with the updates
 		resultData := result.(*SmartEnergyManagementPsDataType)
 		assert.Equal(t, PowerSequenceStateTypeRunning, *resultData.Alternatives[0].PowerSequence[0].State.State,
@@ -153,10 +153,10 @@ func TestSmartEnergyManagementPsDataType_PersistFlagBehavior(t *testing.T) {
 		// Assert
 		assert.True(t, success)
 		resultData := result.(*SmartEnergyManagementPsDataType)
-		
+
 		// Further modify the result
 		*resultData.Alternatives[0].PowerSequence[0].State.State = PowerSequenceStateTypeCompleted
-		
+
 		// Original should still have its original value
 		assert.Equal(t, PowerSequenceStateTypeInactive, *original.Alternatives[0].PowerSequence[0].State.State,
 			"Original should remain unchanged after modifying result")

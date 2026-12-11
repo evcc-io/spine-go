@@ -14,7 +14,7 @@ func TestRFE_ScaledNumberType_OmitScale_PreservesExisting(t *testing.T) {
 	// Existing entry: value = 100 * 10^-1 = 10.0
 	existingData := []model.LoadControlLimitDataType{
 		{
-			LimitId: util.Ptr(model.LoadControlLimitIdType(1)),
+			LimitId:           util.Ptr(model.LoadControlLimitIdType(1)),
 			IsLimitChangeable: util.Ptr(true),
 			Value: &model.ScaledNumberType{
 				Number: util.Ptr(model.NumberType(100)),
@@ -30,7 +30,7 @@ func TestRFE_ScaledNumberType_OmitScale_PreservesExisting(t *testing.T) {
 			LimitId: util.Ptr(model.LoadControlLimitIdType(1)),
 			Value: &model.ScaledNumberType{
 				Number: util.Ptr(model.NumberType(250)), // New number
-				Scale:  nil, // Scale is omitted!
+				Scale:  nil,                             // Scale is omitted!
 			},
 		},
 	}
@@ -62,7 +62,7 @@ func TestRFE_ScaledNumberType_OmitScale_PreservesExisting(t *testing.T) {
 func TestRFE_ScaledNumberType_PartialFilter_OmitScale(t *testing.T) {
 	existingData := []model.LoadControlLimitDataType{
 		{
-			LimitId: util.Ptr(model.LoadControlLimitIdType(1)),
+			LimitId:           util.Ptr(model.LoadControlLimitIdType(1)),
 			IsLimitChangeable: util.Ptr(true),
 			Value: &model.ScaledNumberType{
 				Number: util.Ptr(model.NumberType(500)),
@@ -94,7 +94,7 @@ func TestRFE_ScaledNumberType_PartialFilter_OmitScale(t *testing.T) {
 
 	resultEntry := result[0]
 	if resultEntry.Value != nil && resultEntry.Value.Scale != nil {
-		t.Logf("Partial filter result: Number=%d, Scale=%d", 
+		t.Logf("Partial filter result: Number=%d, Scale=%d",
 			*resultEntry.Value.Number, *resultEntry.Value.Scale)
 	}
 }

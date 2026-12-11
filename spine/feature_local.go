@@ -196,9 +196,12 @@ func (r *FeatureLocal) addPendingApproval(msg *api.Message) {
 	ski := msg.DeviceRemote.Ski()
 
 	newTimer := time.AfterFunc(r.writeTimeout, func() {
+		r.muxWriteReceived.Lock()
+		delete(r.writeApprovalReceived[ski], *msg.RequestHeader.MsgCounter)
 		r.muxResponseCB.Lock()
 		delete(r.pendingWriteApprovals[ski], *msg.RequestHeader.MsgCounter)
 		r.muxResponseCB.Unlock()
+		r.muxWriteReceived.Unlock()
 
 		err := model.NewErrorTypeFromString("write not approved in time by application")
 		_ = msg.FeatureRemote.Device().Sender().ResultError(msg.RequestHeader, r.Address(), err)
@@ -220,6 +223,10 @@ func (r *FeatureLocal) ApproveOrDenyWrite(msg *api.Message, err model.ErrorType)
 
 	ski := msg.DeviceRemote.Ski()
 
+	// serialize with the timeout func
+	r.muxWriteReceived.Lock()
+	defer r.muxWriteReceived.Unlock()
+
 	r.muxResponseCB.Lock()
 	timer, ok := r.pendingWriteApprovals[ski][*msg.RequestHeader.MsgCounter]
 	count := len(r.writeApprovalCallbacks)
@@ -231,8 +238,6 @@ func (r *FeatureLocal) ApproveOrDenyWrite(msg *api.Message, err model.ErrorType)
 	}
 
 	// do we have enough approvals?
-	r.muxWriteReceived.Lock()
-	defer r.muxWriteReceived.Unlock()
 	if count > 1 && err.ErrorNumber == 0 {
 		if _, ok := r.writeApprovalReceived[ski]; !ok {
 			r.writeApprovalReceived[ski] = make(map[model.MsgCounterType]int)
@@ -244,7 +249,10 @@ func (r *FeatureLocal) ApproveOrDenyWrite(msg *api.Message, err model.ErrorType)
 		}
 	}
 
-	timer.Stop()
+	// timer already fired and answered the write
+	if !timer.Stop() {
+		return
+	}
 
 	delete(r.writeApprovalReceived[ski], *msg.RequestHeader.MsgCounter)
 
@@ -452,7 +460,7 @@ func (r *FeatureLocal) SubscribeToRemote(remoteAddress *model.FeatureAddressType
 	}
 
 	if r.Role() == model.RoleTypeServer {
-		return nil, model.NewErrorTypeFromString(fmt.Sprintf("the server feature '%s' cannot request a subscription", r.Feature.String()))
+		return nil, model.NewErrorTypeFromString(fmt.Sprintf("the server feature '%s' cannot request a subscription", r.String()))
 	}
 
 	// check if we already have this subscription
@@ -578,7 +586,7 @@ func (r *FeatureLocal) BindToRemote(remoteAddress *model.FeatureAddressType) (*m
 	}
 
 	if r.Role() == model.RoleTypeServer {
-		return nil, model.NewErrorTypeFromString(fmt.Sprintf("the server feature '%s' cannot request a binding", r.Feature.String()))
+		return nil, model.NewErrorTypeFromString(fmt.Sprintf("the server feature '%s' cannot request a binding", r.String()))
 	}
 
 	// check if we already have this binding

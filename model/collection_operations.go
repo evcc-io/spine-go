@@ -142,8 +142,8 @@ func updateFieldsValue(remoteWrite bool, sV reflect.Value, dV reflect.Value) {
 		// both sides carry a non-nil pointer-to-struct -> recurse and merge the
 		// inner fields (e.g. Scale inside ScaledNumberType) instead of leaving
 		// the destination's nested struct untouched.
-		if value.Kind() == reflect.Ptr && !value.IsNil() &&
-			f.Kind() == reflect.Ptr && f.Elem().Kind() == reflect.Struct {
+		if value.Kind() == reflect.Pointer && !value.IsNil() &&
+			f.Kind() == reflect.Pointer && f.Elem().Kind() == reflect.Struct {
 			updateFieldsValue(remoteWrite, value.Elem(), f.Elem())
 		}
 	}
