@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
@@ -614,4 +615,19 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_KeepsFeatureData() {
 
 	assert.Nil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeLoadControl, model.RoleTypeServer))
 	assert.NotNil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer))
+}
+
+func (s *DeviceRemoteSuite) Test_FeatureRemote_MaxResponseDelay() {
+	feature := NewFeatureRemote(1, s.remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeServer)
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
+
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("PT30S")))
+	assert.Equal(s.T(), 30*time.Second, feature.MaxResponseDelayDuration())
+
+	// zero or invalid values fall back to the default (PS 5.2.5.3)
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("PT0S")))
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
+
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("invalid")))
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
 }
