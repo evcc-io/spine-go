@@ -7,16 +7,6 @@
 >
 > Many thanks to [enbility](https://github.com/enbility) for creating the original library.
 
-## Changes compared to enbility/spine-go
-
-- Partial updates of setpoint constraints, needed by the room temperature configuration use cases of [eebus-go](https://github.com/evcc-io/eebus-go)
-- Subscription and binding requests received before detailed discovery are deferred instead of rejected (port of enbility/spine-go#107)
-- Unchanged features are kept on repeated detailed discovery (port of enbility/spine-go#113)
-- Use case, binding and subscription data updates are serialized
-- The remote device remove event is published only once
-- Write approval counts of other pending writes are kept
-- `NumberType` accepts scientific notation
-
 ## Introduction
 
 This library provides an implementation of SPINE 1.3 in [go](https://golang.org), which is part of the [EEBUS](https://eebus.org) specification.
@@ -26,6 +16,16 @@ Basic understanding of the EEBUS concepts SHIP and SPINE to use this library is 
 This repository was started as part of the [eebus-go](https://github.com/evcc-io/eebus-go) before it was moved into its own repository and this separate go package.
 
 __Important:__ In contrast to the EEBUS recommendation to use a "Generic" client feature, this library does not support this for the local device! Instead one should create a feature type with the client role for every required feature.
+
+## Changes compared to enbility/spine-go
+
+- Partial updates of setpoint constraints, needed by the room temperature configuration use cases of [eebus-go](https://github.com/evcc-io/eebus-go)
+- Subscription and binding requests received before detailed discovery are deferred instead of rejected (port of enbility/spine-go#107)
+- Unchanged features are kept on repeated detailed discovery (port of enbility/spine-go#113)
+- Use case, binding and subscription data updates are serialized
+- The remote device remove event is published only once
+- Write approval counts of other pending writes are kept
+- `NumberType` accepts scientific notation
 
 ## Documentation
 
