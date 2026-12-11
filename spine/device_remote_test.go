@@ -615,3 +615,11 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_KeepsFeatureData() {
 	assert.Nil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeLoadControl, model.RoleTypeServer))
 	assert.NotNil(s.T(), entity.FeatureOfTypeAndRole(model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer))
 }
+
+func (s *DeviceRemoteSuite) Test_Usecases_WithoutNodeManagement() {
+	s.remoteDevice.RemoveEntityByAddress(DeviceInformationAddressEntity)
+
+	assert.NotPanics(s.T(), func() {
+		assert.Nil(s.T(), s.remoteDevice.UseCases())
+	})
+}
