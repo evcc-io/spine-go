@@ -395,25 +395,40 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 	// Note: Commands without filters don't require strict function validation
 	// The security risk (type confusion) only exists when filters are present
 
-	remoteEntity := remoteDevice.Entity(datagram.Header.AddressSource.Entity)
-	remoteFeature := remoteDevice.FeatureByAddress(datagram.Header.AddressSource)
-	if remoteFeature == nil {
-		return fmt.Errorf("invalid remote feature address: '%s'", datagram.Header.AddressSource)
-	}
-
 	message := &api.Message{
 		RequestHeader: &datagram.Header,
 		Cmd:           cmd,
 		FilterPartial: filterPartial,
 		FilterDelete:  filterDelete,
-		FeatureRemote: remoteFeature,
-		EntityRemote:  remoteEntity,
 		DeviceRemote:  remoteDevice,
 	}
-
 	if cmdClassifier != nil {
 		message.CmdClassifier = *cmdClassifier
-	} else {
+	}
+
+	// defer requests of not yet discovered remote devices; checked before the feature lookup as the source feature is unknown until then
+	if cmdClassifier != nil && localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(message) {
+		return nil
+	}
+
+	remoteEntity := remoteDevice.Entity(datagram.Header.AddressSource.Entity)
+	remoteFeature := remoteDevice.FeatureByAddress(datagram.Header.AddressSource)
+	if remoteFeature == nil {
+		err := fmt.Errorf("invalid remote feature address: '%s'", datagram.Header.AddressSource)
+		// reads are always answered, writes and calls only if an acknowledgement is requested (SPINE 5.2.4)
+		if cmdClassifier != nil {
+			ack := datagram.Header.AckRequest != nil && *datagram.Header.AckRequest
+			if *cmdClassifier == model.CmdClassifierTypeRead || (ack && (*cmdClassifier == model.CmdClassifierTypeWrite || *cmdClassifier == model.CmdClassifierTypeCall)) {
+				_ = remoteDevice.Sender().ResultError(&datagram.Header, destAddr, model.NewErrorType(model.ErrorNumberTypeDestinationUnknown, err.Error()))
+			}
+		}
+		return err
+	}
+
+	message.FeatureRemote = remoteFeature
+	message.EntityRemote = remoteEntity
+
+	if cmdClassifier == nil {
 		errorMessage := "cmdClassifier may not be empty"
 
 		_ = remoteFeature.Device().Sender().ResultError(message.RequestHeader, destAddr, model.NewErrorType(model.ErrorNumberTypeDestinationUnknown, errorMessage))
@@ -458,12 +473,6 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 			_ = remoteFeature.Device().Sender().ResultError(message.RequestHeader, localFeature.Address(), err)
 			return errors.New(err.String())
 		}
-	}
-
-	// a request for a remote device which is not discovered yet is processed and
-	// answered once its detailed discovery reply arrives
-	if localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(message) {
-		return nil
 	}
 
 	err := localFeature.HandleMessage(message)

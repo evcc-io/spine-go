@@ -3,7 +3,9 @@ package spine
 import (
 	"encoding/json"
 	"reflect"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
@@ -624,6 +626,21 @@ func (s *DeviceRemoteSuite) Test_Usecases_WithoutNodeManagement() {
 	})
 }
 
+func (s *DeviceRemoteSuite) Test_FeatureByEntityTypeAndRole_ConcurrentAddEntity() {
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			s.remoteDevice.AddEntity(NewEntityRemote(s.remoteDevice, model.EntityTypeTypeEVSE, []model.AddressEntityType{model.AddressEntityType(i + 10)}))
+		}
+	}()
+	for i := 0; i < 1000; i++ {
+		_ = s.remoteDevice.FeatureByEntityTypeAndRole(s.remoteEntity, model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
+	}
+	wg.Wait()
+}
+
 // detailed discovery data missing mandatory elements must not panic
 func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_MissingMandatoryElements() {
 	type modFunc = func(*model.NetworkManagementEntityDescriptionDataType, *model.NodeManagementDetailedDiscoveryFeatureInformationType)
@@ -692,4 +709,19 @@ func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_MissingMandatoryElements()
 			}
 		})
 	}
+}
+
+func (s *DeviceRemoteSuite) Test_FeatureRemote_MaxResponseDelay() {
+	feature := NewFeatureRemote(1, s.remoteEntity, model.FeatureTypeTypeMeasurement, model.RoleTypeServer)
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
+
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("PT30S")))
+	assert.Equal(s.T(), 30*time.Second, feature.MaxResponseDelayDuration())
+
+	// zero or invalid values fall back to the default (PS 5.2.5.3)
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("PT0S")))
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
+
+	feature.SetMaxResponseDelay(util.Ptr(model.MaxResponseDelayType("invalid")))
+	assert.Equal(s.T(), defaultMaxResponseDelay, feature.MaxResponseDelayDuration())
 }
