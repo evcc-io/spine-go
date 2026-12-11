@@ -390,6 +390,18 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 	// Note: Commands without filters don't require strict function validation
 	// The security risk (type confusion) only exists when filters are present
 
+	// a request for a remote device which is not discovered yet is processed and
+	// answered once its detailed discovery reply arrives. This is checked before the
+	// remote feature lookup, as the source feature is only known after discovery.
+	if cmdClassifier != nil && localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(&api.Message{
+		RequestHeader: &datagram.Header,
+		Cmd:           cmd,
+		CmdClassifier: *cmdClassifier,
+		DeviceRemote:  remoteDevice,
+	}) {
+		return nil
+	}
+
 	remoteEntity := remoteDevice.Entity(datagram.Header.AddressSource.Entity)
 	remoteFeature := remoteDevice.FeatureByAddress(datagram.Header.AddressSource)
 	if remoteFeature == nil {
@@ -453,12 +465,6 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 			_ = remoteFeature.Device().Sender().ResultError(message.RequestHeader, localFeature.Address(), err)
 			return errors.New(err.String())
 		}
-	}
-
-	// a request for a remote device which is not discovered yet is processed and
-	// answered once its detailed discovery reply arrives
-	if localFeature == r.NodeManagement() && r.nodeManagement.deferRequest(message) {
-		return nil
 	}
 
 	err := localFeature.HandleMessage(message)
