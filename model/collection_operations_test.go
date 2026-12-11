@@ -2,6 +2,8 @@ package model
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"testing"
 
 	"github.com/evcc-io/spine-go/util"
@@ -190,4 +192,23 @@ func TestUnion_InvalidData(t *testing.T) {
 		assert.Equal(t, 3, int(*result[3].Id))
 		assert.Equal(t, "data4", string(*result[3].Data))
 	}
+}
+
+func TestHashKey_StructKeyNoStdout(t *testing.T) {
+	item := NetworkManagementDeviceDescriptionDataType{
+		DeviceAddress: &DeviceAddressType{Device: util.Ptr(AddressDeviceType("device"))},
+	}
+
+	r, w, err := os.Pipe()
+	assert.NoError(t, err)
+	stdout := os.Stdout
+	os.Stdout = w
+	hash := hashKey(item)
+	os.Stdout = stdout
+	assert.NoError(t, w.Close())
+
+	out, err := io.ReadAll(r)
+	assert.NoError(t, err)
+	assert.Empty(t, string(out))
+	assert.NotEmpty(t, hash)
 }
