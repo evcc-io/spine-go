@@ -422,4 +422,20 @@ func TestUpdateList_SelectorOnNilField(t *testing.T) {
 	result, success = UpdateList(false, existingData, nil, nil, filterDelete, nil)
 	assert.True(t, success)
 	assert.Equal(t, []MeasurementDataType{existingData[0]}, result)
+
+func TestUpdateList_PartialSelectorEmptyData(t *testing.T) {
+	existingData := []LoadControlLimitDataType{
+		{LimitId: util.Ptr(LoadControlLimitIdType(1)), Value: NewScaledNumberType(10)},
+	}
+
+	filterPartial := NewFilterTypePartial()
+	filterPartial.LoadControlLimitListDataSelectors = &LoadControlLimitListDataSelectorsType{
+		LimitId: util.Ptr(LoadControlLimitIdType(1)),
+	}
+
+	for _, remoteWrite := range []bool{false, true} {
+		result, success := UpdateList(remoteWrite, existingData, nil, filterPartial, nil, nil)
+		assert.True(t, success)
+		assert.Equal(t, existingData, result)
+	}
 }
