@@ -20,6 +20,7 @@ const (
 	nm_subscriptionRequestCall_recv_call_file_path   = "./testdata/nm_subscriptionRequestCall_recv_call.json"
 	nm_subscriptionRequestCall_recv_call_early_path  = "./testdata/nm_subscriptionRequestCall_recv_call_early.json"
 	nm_bindingRequestCall_recv_call_early_path       = "./testdata/nm_bindingRequestCall_recv_call_early.json"
+	nm_subscriptionDeleteCall_recv_call_early_path   = "./testdata/nm_subscriptionDeleteCall_recv_call_early.json"
 	nm_destinationListData_recv_read_file_path       = "./testdata/nm_destinationListData_recv_read.json"
 	nm_destinationListData_send_reply_file_prefix    = "./testdata/nm_destinationListData_send_reply"
 )
@@ -328,6 +329,28 @@ func (s *NodeManagementSuite) TestSubscriptionRequestCall_DiscoveryTimeout() {
 
 	// the late discovery reply does not process the request anymore
 	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	remoteDevice := s.sut.RemoteDeviceForSki(s.remoteSki)
+	assert.Equal(s.T(), 0, len(s.sut.SubscriptionManager().SubscriptionsForRemoteDevice(remoteDevice)))
+}
+
+// a subscription delete arriving before the detailed discovery reply is deferred
+// as well, so it is not overtaken by the subscription request it deletes
+func (s *NodeManagementSuite) TestSubscriptionDeleteCall_BeforeDetailedDiscovery() {
+	_ = s.addDeviceDiagnosisServer()
+
+	// Act
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), nm_subscriptionRequestCall_recv_call_early_path))
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), nm_subscriptionDeleteCall_recv_call_early_path))
+
+	// Assert: neither answered nor rejected yet
+	assert.Nil(s.T(), s.writeHandler.ResultWithReference(msgCounter))
+
+	// Act
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	// Assert: processed in arrival order and acknowledged with the delayed result
+	waitForAck(s.T(), msgCounter, s.writeHandler)
 
 	remoteDevice := s.sut.RemoteDeviceForSki(s.remoteSki)
 	assert.Equal(s.T(), 0, len(s.sut.SubscriptionManager().SubscriptionsForRemoteDevice(remoteDevice)))
