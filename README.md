@@ -1,7 +1,6 @@
 # spine-go
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/evcc-io/spine-go.svg)](https://pkg.go.dev/github.com/evcc-io/spine-go)
-[![Go report](https://goreportcard.com/badge/github.com/evcc-io/spine-go)](https://goreportcard.com/report/github.com/evcc-io/spine-go)
 
 > [!NOTE]
 > This is the [evcc-io](https://github.com/evcc-io) fork of [enbility/spine-go](https://github.com/enbility/spine-go). It is meant as a permanent replacement for the enbility library and is maintained by evcc-io for quicker development, bug fixes and more features. Use `go get github.com/evcc-io/spine-go` to add it to your project.
