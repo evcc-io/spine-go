@@ -37,9 +37,6 @@ on:
         required: false
         type: string
         default: ''
-    secrets:
-      CLAUDE_CODE_OAUTH_TOKEN:
-        required: true
 
 jobs:
   run:
@@ -52,6 +49,7 @@ jobs:
       issues: write
       pull-requests: write
       actions: read
+      id-token: write # exchange the GitHub OIDC token for Claude API access
     outputs:
       tree: ${{ steps.tree-found.outputs.found }}
     steps:
@@ -110,7 +108,10 @@ jobs:
         uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289
         with:
           path_to_bun_executable: ${{ steps.bun.outputs.path }}
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_federation_rule_id: fdrl_01W4rwbyC5VQHdGHwZ6wJstG
+          anthropic_organization_id: ea7518d0-7f09-40b7-b238-dd2e1eba7c67
+          anthropic_service_account_id: svac_01JRbBkj26nUJWBNCKmRv1iT
+          anthropic_workspace_id: wrkspc_011pM7svNP2jdEo28vMeAozi
           github_token: ${{ secrets.GITHUB_TOKEN }}
           # surface the underlying API error when a run fails on the first turn
           show_full_output: true
@@ -130,7 +131,7 @@ jobs:
           # can't offload work to a background sub-agent and exit before it
           # returns. Triage and analyze run on Sonnet, it spends less of the
           # subscription quota; a maintainer's fix keeps the default model.
-          claude_args: ${{ inputs.mode == 'analyze' && format('--model claude-sonnet-5-5 --allowed-tools "Read,Grep,Glob,Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue comment {2} --body:*),Bash(gh issue comment {2} --body-file:*),Bash(gh api repos/{0}/issues/comments/{1} --jq .body)" --disallowed-tools "Task,Edit,Write"', github.repository, inputs.comment_id, inputs.issue_number) || (inputs.mode == 'fix' && format('--allowed-tools "Read,Grep,Glob,Edit(./**),Write(./**),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue comment {2} --body:*),Bash(gh issue comment {2} --body-file:*),Bash(gh api repos/{0}/issues/comments/{1} --jq .body)" --disallowed-tools "Task,Edit(./.git/**),Write(./.git/**),Edit(//tmp/**),Write(//tmp/**),Edit({3}/**),Write({3}/**),Edit(//home/runner/work/_actions/**),Write(//home/runner/work/_actions/**)"', github.repository, inputs.comment_id, inputs.issue_number, format('/{0}', runner.temp)) || format('--model claude-sonnet-5-5 --allowed-tools "Read,Grep,Glob,Edit(./.decision/label),Write(./.decision/label),Bash(gh label list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue comment {1} --body:*),Bash(gh issue comment {1} --body-file:*)" --disallowed-tools "Task,Edit(./.git/**),Write(./.git/**),Edit(//tmp/**),Write(//tmp/**),Edit({2}/**),Write({2}/**),Edit(//home/runner/work/_actions/**),Write(//home/runner/work/_actions/**)"', github.repository, inputs.issue_number, format('/{0}', runner.temp))) }}
+          claude_args: ${{ inputs.mode == 'analyze' && format('--model claude-sonnet-5-5 --allowed-tools "Read,Grep,Glob,Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue comment {2} --body:*),Bash(gh issue comment {2} --body-file:*),Bash(gh api repos/{0}/issues/comments/{1} --jq .body)" --disallowed-tools "Task,Edit,Write"', github.repository, inputs.comment_id, inputs.issue_number) || (inputs.mode == 'fix' && format('--allowed-tools "Read,Grep,Glob,Edit(./**),Write(./**),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue comment {2} --body:*),Bash(gh issue comment {2} --body-file:*),Bash(gh api repos/{0}/issues/comments/{1} --jq .body)" --disallowed-tools "Task,Edit(./.git/**),Write(./.git/**),Edit(//tmp/**),Write(//tmp/**),Edit({3}/**),Write({3}/**),Edit(//home/runner/work/_actions/**),Write(//home/runner/work/_actions/**)"', github.repository, inputs.comment_id, inputs.issue_number, format('/{0}', runner.temp)) || format('--model claude-sonnet-5-5 --allowed-tools "Read,Grep,Glob,Edit(./.decision/label),Write(./.decision/label),Bash(gh label list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue comment {0} --body:*),Bash(gh issue comment {0} --body-file:*)" --disallowed-tools "Task,Edit(./.git/**),Write(./.git/**),Edit(//tmp/**),Write(//tmp/**),Edit({1}/**),Write({1}/**),Edit(//home/runner/work/_actions/**),Write(//home/runner/work/_actions/**)"', inputs.issue_number, format('/{0}', runner.temp))) }}
           prompt: |
             You are the issue triage, analysis and fix agent for spine-go, a Go
             library implementing the EEBus SPINE protocol (fork of
