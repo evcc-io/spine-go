@@ -40,6 +40,31 @@ func TestFunctionData_UpdateData(t *testing.T) {
 	assert.Equal(t, functionType, sut.FunctionType())
 }
 
+// a partial update must not change the data of an earlier full update, which event handlers still read
+func TestFunctionData_UpdateDataKeepsCallerData(t *testing.T) {
+	functionType := model.FunctionTypeMeasurementListData
+	sut := NewFunctionData[model.MeasurementListDataType](functionType)
+
+	full := &model.MeasurementListDataType{
+		MeasurementData: []model.MeasurementDataType{
+			{MeasurementId: util.Ptr(model.MeasurementIdType(1)), Value: model.NewScaledNumberType(1)},
+		},
+	}
+	_, err := sut.UpdateData(false, true, full, nil, nil, nil)
+	assert.Nil(t, err)
+
+	partial := &model.MeasurementListDataType{
+		MeasurementData: []model.MeasurementDataType{
+			{MeasurementId: util.Ptr(model.MeasurementIdType(2)), Value: model.NewScaledNumberType(2)},
+		},
+	}
+	_, err = sut.UpdateData(false, true, partial, model.NewFilterTypePartial(), nil, &functionType)
+	assert.Nil(t, err)
+
+	assert.Len(t, full.MeasurementData, 1)
+	assert.Len(t, sut.DataCopy().MeasurementData, 2)
+}
+
 func TestFunctionData_UpdateDataPartial(t *testing.T) {
 	newData := &model.ElectricalConnectionPermittedValueSetListDataType{
 		ElectricalConnectionPermittedValueSetData: []model.ElectricalConnectionPermittedValueSetDataType{
