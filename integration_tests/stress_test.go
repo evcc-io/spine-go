@@ -190,3 +190,173 @@ func TestStressDevices(t *testing.T) {
 		return reader.handled.Load() >= stressDevices*stressRounds
 	}, 10*time.Second, 10*time.Millisecond, "handled %d events", reader.handled.Load())
 }
+
+// measurementChange builds a partial notify that adds or updates one measurement, or deletes it
+func measurementChange(t *testing.T, device string, counter int, id uint, remove bool) []byte {
+	var datagram model.Datagram
+	require.NoError(t, json.Unmarshal(measurementNotify(t, device, counter, true), &datagram))
+
+	cmd := &datagram.Datagram.Payload.Cmd[0]
+	measurementId := util.Ptr(model.MeasurementIdType(id))
+	if remove {
+		cmd.Filter = []model.FilterType{{
+			CmdControl:                   &model.CmdControlType{Delete: &model.ElementTagType{}},
+			MeasurementListDataSelectors: &model.MeasurementListDataSelectorsType{MeasurementId: measurementId},
+		}}
+		cmd.MeasurementListData.MeasurementData = nil
+	} else {
+		cmd.MeasurementListData.MeasurementData[0].MeasurementId = measurementId
+	}
+
+	message, err := json.Marshal(datagram)
+	require.NoError(t, err)
+
+	return message
+}
+
+func measurementValues(t *testing.T, device api.DeviceRemoteInterface) map[uint]float64 {
+	feature := remoteMeasurement(device)
+	require.NotNil(t, feature)
+
+	res := make(map[uint]float64)
+	if data, ok := feature.DataCopy(model.FunctionTypeMeasurementListData).(*model.MeasurementListDataType); ok && data != nil {
+		for _, item := range data.MeasurementData {
+			res[uint(*item.MeasurementId)] = item.Value.GetValue()
+		}
+	}
+
+	return res
+}
+
+// Data sent before or during discovery must not break the connection or the data that follows.
+func TestStressEarlyNotify(t *testing.T) {
+	sut, ski, _, _ := beforeTest(2, model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
+	sut.RemoveRemoteDevice(ski)
+
+	reader := new(measurementReader)
+	require.NoError(t, sut.Events().Subscribe(reader))
+
+	discovery := discovery(t, "Wallbox")
+
+	for round := range stressRounds / 4 {
+		conn := sut.SetupRemoteDevice(ski, &WriteMessageHandler{})
+		counter := 100 + 10*round
+
+		// before discovery: the device and its entities are unknown
+		conn.HandleShipPayloadMessage(measurementNotify(t, "Wallbox", counter, false))
+		conn.HandleShipPayloadMessage(measurementNotify(t, "Wallbox", counter+1, true))
+
+		// between discovery reply and notify: the measurement entity is still unknown
+		conn.HandleShipPayloadMessage(discovery[0])
+		conn.HandleShipPayloadMessage(measurementNotify(t, "Wallbox", counter+2, true))
+		conn.HandleShipPayloadMessage(discovery[1])
+
+		// a partial update is the first data of the connection
+		conn.HandleShipPayloadMessage(measurementNotify(t, "Wallbox", counter+3, true))
+		require.Equal(t, map[uint]float64{1: float64(counter + 3)}, measurementValues(t, sut.RemoteDeviceForSki(ski)), "round %d: partial first", round)
+
+		conn.HandleShipPayloadMessage(measurementNotify(t, "Wallbox", counter+4, false))
+		conn.HandleShipPayloadMessage(measurementNotify(t, "Wallbox", counter+5, true))
+		require.Equal(t, map[uint]float64{1: float64(counter + 5), 4: float64(counter + 4), 7: float64(counter + 4)},
+			measurementValues(t, sut.RemoteDeviceForSki(ski)), "round %d: full then partial", round)
+
+		sut.RemoveRemoteDeviceConnection(ski)
+	}
+
+	require.Empty(t, sut.RemoteDevices())
+}
+
+// Partial updates add, change and delete entries while handlers and the application read.
+func TestStressPartialUpdates(t *testing.T) {
+	sut, ski, remoteDevice, writeHandler := beforeTest(2, model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
+	initialCommunication(t, remoteDevice, writeHandler)
+
+	reader := new(measurementReader)
+	require.NoError(t, sut.Events().Subscribe(reader))
+
+	done := make(chan struct{})
+	var app sync.WaitGroup
+	for range 4 {
+		app.Go(func() {
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				for id, value := range measurementValues(t, sut.RemoteDeviceForSki(ski)) {
+					_, _ = id, value
+				}
+			}
+		})
+	}
+
+	send := func(message []byte) {
+		_, err := remoteDevice.HandleSpineMesssage(message)
+		require.NoError(t, err)
+	}
+
+	send(measurementNotify(t, "Wallbox", 99, false))
+	for round := range stressRounds {
+		counter := 100 + 10*round
+		extra := uint(100 + round%5)
+
+		send(measurementChange(t, "Wallbox", counter, 4, false))
+		send(measurementChange(t, "Wallbox", counter+1, extra, false))
+		send(measurementChange(t, "Wallbox", counter+2, extra, false))
+		require.Equal(t, float64(counter+2), measurementValues(t, remoteDevice)[extra], "round %d: added entry", round)
+
+		send(measurementChange(t, "Wallbox", counter+3, extra, true))
+		require.Equal(t, map[uint]float64{1: 99, 4: float64(counter), 7: 99}, measurementValues(t, remoteDevice), "round %d: after delete", round)
+	}
+
+	close(done)
+	app.Wait()
+
+	require.Eventually(t, func() bool {
+		return reader.handled.Load() >= 4*stressRounds
+	}, 10*time.Second, 10*time.Millisecond, "handled %d events", reader.handled.Load())
+}
+
+// A connection is closed or replaced by another goroutine while its reader still delivers messages.
+func TestStressDisconnectWhileReceiving(t *testing.T) {
+	sut, ski, _, _ := beforeTest(2, model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
+	sut.RemoveRemoteDevice(ski)
+
+	reader := new(measurementReader)
+	require.NoError(t, sut.Events().Subscribe(reader))
+
+	discovery := discovery(t, "Wallbox")
+
+	var readers sync.WaitGroup
+	for round := range stressRounds / 2 {
+		// every second round replaces the connection without closing the old one first
+		if round%2 == 0 {
+			sut.RemoveRemoteDeviceConnection(ski)
+		}
+		conn := sut.SetupRemoteDevice(ski, &WriteMessageHandler{})
+
+		started := make(chan struct{})
+		readers.Go(func() {
+			for i, message := range discovery {
+				conn.HandleShipPayloadMessage(message)
+				if i == round%2 {
+					close(started)
+				}
+			}
+			for i := range 20 {
+				conn.HandleShipPayloadMessage(measurementNotify(t, "Wallbox", 100+i, i%2 == 1))
+			}
+		})
+		<-started
+
+		if feature := remoteMeasurement(sut.RemoteDeviceForSki(ski)); feature != nil {
+			_ = feature.DataCopy(model.FunctionTypeMeasurementListData)
+		}
+	}
+
+	sut.RemoveRemoteDeviceConnection(ski)
+	readers.Wait()
+
+	require.Empty(t, sut.RemoteDevices())
+}
