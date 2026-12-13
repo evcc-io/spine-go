@@ -4,7 +4,6 @@ go 1.25.0
 
 require (
 	github.com/evcc-io/ship-go v1.0.0
-	github.com/google/go-cmp v0.7.0
 	github.com/rickb777/period v1.0.22
 	github.com/stretchr/testify v1.11.1
 )

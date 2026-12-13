@@ -5,18 +5,7 @@ package model
 var _ Updater = (*TariffListDataType)(nil)
 
 func (r *TariffListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TariffDataType
-	if newList != nil {
-		newData = newList.(*TariffListDataType).TariffData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TariffData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TariffData = data
-	}
-
-	return data, success
+	return updateListField(&r.TariffData, newList, func(l *TariffListDataType) []TariffDataType { return l.TariffData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TariffTierRelationListDataType
@@ -24,18 +13,7 @@ func (r *TariffListDataType) UpdateList(remoteWrite, persist bool, newList any, 
 var _ Updater = (*TariffTierRelationListDataType)(nil)
 
 func (r *TariffTierRelationListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TariffTierRelationDataType
-	if newList != nil {
-		newData = newList.(*TariffTierRelationListDataType).TariffTierRelationData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TariffTierRelationData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TariffTierRelationData = data
-	}
-
-	return data, success
+	return updateListField(&r.TariffTierRelationData, newList, func(l *TariffTierRelationListDataType) []TariffTierRelationDataType { return l.TariffTierRelationData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TariffBoundaryRelationListDataType
@@ -43,18 +21,9 @@ func (r *TariffTierRelationListDataType) UpdateList(remoteWrite, persist bool, n
 var _ Updater = (*TariffBoundaryRelationListDataType)(nil)
 
 func (r *TariffBoundaryRelationListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TariffBoundaryRelationDataType
-	if newList != nil {
-		newData = newList.(*TariffBoundaryRelationListDataType).TariffBoundaryRelationData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TariffBoundaryRelationData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TariffBoundaryRelationData = data
-	}
-
-	return data, success
+	return updateListField(&r.TariffBoundaryRelationData, newList, func(l *TariffBoundaryRelationListDataType) []TariffBoundaryRelationDataType {
+		return l.TariffBoundaryRelationData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TariffDescriptionListDataType
@@ -62,18 +31,7 @@ func (r *TariffBoundaryRelationListDataType) UpdateList(remoteWrite, persist boo
 var _ Updater = (*TariffDescriptionListDataType)(nil)
 
 func (r *TariffDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TariffDescriptionDataType
-	if newList != nil {
-		newData = newList.(*TariffDescriptionListDataType).TariffDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TariffDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TariffDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.TariffDescriptionData, newList, func(l *TariffDescriptionListDataType) []TariffDescriptionDataType { return l.TariffDescriptionData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TierBoundaryListDataType
@@ -81,18 +39,7 @@ func (r *TariffDescriptionListDataType) UpdateList(remoteWrite, persist bool, ne
 var _ Updater = (*TierBoundaryListDataType)(nil)
 
 func (r *TierBoundaryListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TierBoundaryDataType
-	if newList != nil {
-		newData = newList.(*TierBoundaryListDataType).TierBoundaryData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TierBoundaryData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TierBoundaryData = data
-	}
-
-	return data, success
+	return updateListField(&r.TierBoundaryData, newList, func(l *TierBoundaryListDataType) []TierBoundaryDataType { return l.TierBoundaryData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TierBoundaryDescriptionListDataType
@@ -100,18 +47,9 @@ func (r *TierBoundaryListDataType) UpdateList(remoteWrite, persist bool, newList
 var _ Updater = (*TierBoundaryDescriptionListDataType)(nil)
 
 func (r *TierBoundaryDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TierBoundaryDescriptionDataType
-	if newList != nil {
-		newData = newList.(*TierBoundaryDescriptionListDataType).TierBoundaryDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TierBoundaryDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TierBoundaryDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.TierBoundaryDescriptionData, newList, func(l *TierBoundaryDescriptionListDataType) []TierBoundaryDescriptionDataType {
+		return l.TierBoundaryDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // CommodityListDataType
@@ -119,18 +57,7 @@ func (r *TierBoundaryDescriptionListDataType) UpdateList(remoteWrite, persist bo
 var _ Updater = (*CommodityListDataType)(nil)
 
 func (r *CommodityListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []CommodityDataType
-	if newList != nil {
-		newData = newList.(*CommodityListDataType).CommodityData
-	}
-
-	data, success := UpdateList(remoteWrite, r.CommodityData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.CommodityData = data
-	}
-
-	return data, success
+	return updateListField(&r.CommodityData, newList, func(l *CommodityListDataType) []CommodityDataType { return l.CommodityData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TierListDataType
@@ -138,18 +65,7 @@ func (r *CommodityListDataType) UpdateList(remoteWrite, persist bool, newList an
 var _ Updater = (*TierListDataType)(nil)
 
 func (r *TierListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TierDataType
-	if newList != nil {
-		newData = newList.(*TierListDataType).TierData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TierData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TierData = data
-	}
-
-	return data, success
+	return updateListField(&r.TierData, newList, func(l *TierListDataType) []TierDataType { return l.TierData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TierIncentiveRelationListDataType
@@ -157,18 +73,9 @@ func (r *TierListDataType) UpdateList(remoteWrite, persist bool, newList any, fi
 var _ Updater = (*TierIncentiveRelationListDataType)(nil)
 
 func (r *TierIncentiveRelationListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TierIncentiveRelationDataType
-	if newList != nil {
-		newData = newList.(*TierIncentiveRelationListDataType).TierIncentiveRelationData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TierIncentiveRelationData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TierIncentiveRelationData = data
-	}
-
-	return data, success
+	return updateListField(&r.TierIncentiveRelationData, newList, func(l *TierIncentiveRelationListDataType) []TierIncentiveRelationDataType {
+		return l.TierIncentiveRelationData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TierDescriptionListDataType
@@ -176,18 +83,7 @@ func (r *TierIncentiveRelationListDataType) UpdateList(remoteWrite, persist bool
 var _ Updater = (*TierDescriptionListDataType)(nil)
 
 func (r *TierDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TierDescriptionDataType
-	if newList != nil {
-		newData = newList.(*TierDescriptionListDataType).TierDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TierDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TierDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.TierDescriptionData, newList, func(l *TierDescriptionListDataType) []TierDescriptionDataType { return l.TierDescriptionData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // IncentiveListDataType
@@ -195,18 +91,7 @@ func (r *TierDescriptionListDataType) UpdateList(remoteWrite, persist bool, newL
 var _ Updater = (*IncentiveListDataType)(nil)
 
 func (r *IncentiveListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []IncentiveDataType
-	if newList != nil {
-		newData = newList.(*IncentiveListDataType).IncentiveData
-	}
-
-	data, success := UpdateList(remoteWrite, r.IncentiveData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.IncentiveData = data
-	}
-
-	return data, success
+	return updateListField(&r.IncentiveData, newList, func(l *IncentiveListDataType) []IncentiveDataType { return l.IncentiveData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // IncentiveDescriptionListDataType
@@ -214,16 +99,7 @@ func (r *IncentiveListDataType) UpdateList(remoteWrite, persist bool, newList an
 var _ Updater = (*IncentiveDescriptionListDataType)(nil)
 
 func (r *IncentiveDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []IncentiveDescriptionDataType
-	if newList != nil {
-		newData = newList.(*IncentiveDescriptionListDataType).IncentiveDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.IncentiveDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.IncentiveDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.IncentiveDescriptionData, newList, func(l *IncentiveDescriptionListDataType) []IncentiveDescriptionDataType {
+		return l.IncentiveDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }

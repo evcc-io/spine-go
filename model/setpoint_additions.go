@@ -5,18 +5,7 @@ package model
 var _ Updater = (*SetpointListDataType)(nil)
 
 func (r *SetpointListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []SetpointDataType
-	if newList != nil {
-		newData = newList.(*SetpointListDataType).SetpointData
-	}
-
-	data, success := UpdateList(remoteWrite, r.SetpointData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.SetpointData = data
-	}
-
-	return data, success
+	return updateListField(&r.SetpointData, newList, func(l *SetpointListDataType) []SetpointDataType { return l.SetpointData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // SetpointDescriptionListDataType
@@ -24,18 +13,9 @@ func (r *SetpointListDataType) UpdateList(remoteWrite, persist bool, newList any
 var _ Updater = (*SetpointDescriptionListDataType)(nil)
 
 func (r *SetpointDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []SetpointDescriptionDataType
-	if newList != nil {
-		newData = newList.(*SetpointDescriptionListDataType).SetpointDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.SetpointDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.SetpointDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.SetpointDescriptionData, newList, func(l *SetpointDescriptionListDataType) []SetpointDescriptionDataType {
+		return l.SetpointDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // SetpointConstraintsListDataType
@@ -43,16 +23,7 @@ func (r *SetpointDescriptionListDataType) UpdateList(remoteWrite, persist bool, 
 var _ Updater = (*SetpointConstraintsListDataType)(nil)
 
 func (r *SetpointConstraintsListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []SetpointConstraintsDataType
-	if newList != nil {
-		newData = newList.(*SetpointConstraintsListDataType).SetpointConstraintsData
-	}
-
-	data, success := UpdateList(remoteWrite, r.SetpointConstraintsData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.SetpointConstraintsData = data
-	}
-
-	return data, success
+	return updateListField(&r.SetpointConstraintsData, newList, func(l *SetpointConstraintsListDataType) []SetpointConstraintsDataType {
+		return l.SetpointConstraintsData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }

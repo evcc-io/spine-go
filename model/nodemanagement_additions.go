@@ -15,18 +15,9 @@ var nmMux sync.Mutex
 var _ Updater = (*NodeManagementDestinationListDataType)(nil)
 
 func (r *NodeManagementDestinationListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []NodeManagementDestinationDataType
-	if newList != nil {
-		newData = newList.(*NodeManagementDestinationListDataType).NodeManagementDestinationData
-	}
-
-	data, success := UpdateList(remoteWrite, r.NodeManagementDestinationData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.NodeManagementDestinationData = data
-	}
-
-	return data, success
+	return updateListField(&r.NodeManagementDestinationData, newList, func(l *NodeManagementDestinationListDataType) []NodeManagementDestinationDataType {
+		return l.NodeManagementDestinationData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // helper type for easier filtering a specific UseCase element

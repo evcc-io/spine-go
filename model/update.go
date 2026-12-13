@@ -1281,3 +1281,20 @@ func hasAnyIdentifier(data any) bool {
 		return !v.FieldByName(key).IsNil()
 	})
 }
+
+// updateListField implements Updater.UpdateList for a list type L that holds its entries in field.
+// get returns the entries of the new list, which has to be a *L.
+func updateListField[L, T any](field *[]T, newList any, get func(*L) []T, remoteWrite, persist bool, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
+	var newData []T
+	if newList != nil {
+		newData = get(newList.(*L))
+	}
+
+	data, success := UpdateList(remoteWrite, *field, newData, filterPartial, filterDelete, cmdFunction)
+
+	if success && persist {
+		*field = data
+	}
+
+	return data, success
+}

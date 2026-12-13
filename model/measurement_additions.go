@@ -5,18 +5,7 @@ package model
 var _ Updater = (*MeasurementListDataType)(nil)
 
 func (r *MeasurementListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []MeasurementDataType
-	if newList != nil {
-		newData = newList.(*MeasurementListDataType).MeasurementData
-	}
-
-	data, success := UpdateList(remoteWrite, r.MeasurementData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.MeasurementData = data
-	}
-
-	return data, success
+	return updateListField(&r.MeasurementData, newList, func(l *MeasurementListDataType) []MeasurementDataType { return l.MeasurementData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // MeasurementSeriesListDataType
@@ -24,18 +13,7 @@ func (r *MeasurementListDataType) UpdateList(remoteWrite, persist bool, newList 
 var _ Updater = (*MeasurementSeriesListDataType)(nil)
 
 func (r *MeasurementSeriesListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []MeasurementSeriesDataType
-	if newList != nil {
-		newData = newList.(*MeasurementSeriesListDataType).MeasurementSeriesData
-	}
-
-	data, success := UpdateList(remoteWrite, r.MeasurementSeriesData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.MeasurementSeriesData = data
-	}
-
-	return data, success
+	return updateListField(&r.MeasurementSeriesData, newList, func(l *MeasurementSeriesListDataType) []MeasurementSeriesDataType { return l.MeasurementSeriesData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // MeasurementConstraintsListDataType
@@ -43,18 +21,9 @@ func (r *MeasurementSeriesListDataType) UpdateList(remoteWrite, persist bool, ne
 var _ Updater = (*MeasurementConstraintsListDataType)(nil)
 
 func (r *MeasurementConstraintsListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []MeasurementConstraintsDataType
-	if newList != nil {
-		newData = newList.(*MeasurementConstraintsListDataType).MeasurementConstraintsData
-	}
-
-	data, success := UpdateList(remoteWrite, r.MeasurementConstraintsData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.MeasurementConstraintsData = data
-	}
-
-	return data, success
+	return updateListField(&r.MeasurementConstraintsData, newList, func(l *MeasurementConstraintsListDataType) []MeasurementConstraintsDataType {
+		return l.MeasurementConstraintsData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // MeasurementDescriptionListDataType
@@ -62,18 +31,9 @@ func (r *MeasurementConstraintsListDataType) UpdateList(remoteWrite, persist boo
 var _ Updater = (*MeasurementDescriptionListDataType)(nil)
 
 func (r *MeasurementDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []MeasurementDescriptionDataType
-	if newList != nil {
-		newData = newList.(*MeasurementDescriptionListDataType).MeasurementDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.MeasurementDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.MeasurementDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.MeasurementDescriptionData, newList, func(l *MeasurementDescriptionListDataType) []MeasurementDescriptionDataType {
+		return l.MeasurementDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // MeasurementThresholdRelationListDataType
@@ -81,16 +41,7 @@ func (r *MeasurementDescriptionListDataType) UpdateList(remoteWrite, persist boo
 var _ Updater = (*MeasurementThresholdRelationListDataType)(nil)
 
 func (r *MeasurementThresholdRelationListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []MeasurementThresholdRelationDataType
-	if newList != nil {
-		newData = newList.(*MeasurementThresholdRelationListDataType).MeasurementThresholdRelationData
-	}
-
-	data, success := UpdateList(remoteWrite, r.MeasurementThresholdRelationData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.MeasurementThresholdRelationData = data
-	}
-
-	return data, success
+	return updateListField(&r.MeasurementThresholdRelationData, newList, func(l *MeasurementThresholdRelationListDataType) []MeasurementThresholdRelationDataType {
+		return l.MeasurementThresholdRelationData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
