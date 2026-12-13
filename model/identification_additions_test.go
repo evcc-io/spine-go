@@ -31,10 +31,11 @@ func TestIdentificationListDataType_Update(t *testing.T) {
 	}
 
 	// Act
-	_, success := sut.UpdateList(false, true, &newData, NewFilterTypePartial(), nil, nil)
+	result, success := sut.UpdateList(false, true, &newData, NewFilterTypePartial(), nil, nil)
 	assert.True(t, success)
 
 	data := sut.IdentificationData
+	assert.Equal(t, data, result)
 	// check the non changing items
 	assert.Equal(t, 2, len(data))
 	item1 := data[0]
@@ -73,10 +74,11 @@ func TestSessionIdentificationListDataType_Update(t *testing.T) {
 	}
 
 	// Act
-	_, success := sut.UpdateList(false, true, &newData, NewFilterTypePartial(), nil, nil)
+	result, success := sut.UpdateList(false, true, &newData, NewFilterTypePartial(), nil, nil)
 	assert.True(t, success)
 
 	data := sut.SessionIdentificationData
+	assert.Equal(t, data, result)
 	// check the non changing items
 	assert.Equal(t, 2, len(data))
 	item1 := data[0]
@@ -118,10 +120,11 @@ func TestSessionMeasurementRelationListDataType_Update(t *testing.T) {
 	}
 
 	// Act
-	_, success := sut.UpdateList(false, true, &newData, NewFilterTypePartial(), nil, nil)
+	result, success := sut.UpdateList(false, true, &newData, NewFilterTypePartial(), nil, nil)
 	assert.True(t, success)
 
 	data := sut.SessionMeasurementRelationData
+	assert.Equal(t, data, result)
 	// check the non changing items
 	assert.Equal(t, 2, len(data))
 	item1 := data[0]
