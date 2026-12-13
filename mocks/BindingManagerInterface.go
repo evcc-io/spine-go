@@ -433,3 +433,43 @@ func (_c *BindingManagerInterface_RemoveBindingsForRemoteEntity_Call) RunAndRetu
 	_c.Run(run)
 	return _c
 }
+
+// SetApprovalCallback provides a mock function for the type BindingManagerInterface
+func (_mock *BindingManagerInterface) SetApprovalCallback(function api.BindingApprovalCallbackFunc) {
+	_mock.Called(function)
+	return
+}
+
+// BindingManagerInterface_SetApprovalCallback_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetApprovalCallback'
+type BindingManagerInterface_SetApprovalCallback_Call struct {
+	*mock.Call
+}
+
+// SetApprovalCallback is a helper method to define mock.On call
+//   - function api.BindingApprovalCallbackFunc
+func (_e *BindingManagerInterface_Expecter) SetApprovalCallback(function interface{}) *BindingManagerInterface_SetApprovalCallback_Call {
+	return &BindingManagerInterface_SetApprovalCallback_Call{Call: _e.mock.On("SetApprovalCallback", function)}
+}
+
+func (_c *BindingManagerInterface_SetApprovalCallback_Call) Run(run func(function api.BindingApprovalCallbackFunc)) *BindingManagerInterface_SetApprovalCallback_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 api.BindingApprovalCallbackFunc
+		if args[0] != nil {
+			arg0 = args[0].(api.BindingApprovalCallbackFunc)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *BindingManagerInterface_SetApprovalCallback_Call) Return() *BindingManagerInterface_SetApprovalCallback_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *BindingManagerInterface_SetApprovalCallback_Call) RunAndReturn(run func(function api.BindingApprovalCallbackFunc)) *BindingManagerInterface_SetApprovalCallback_Call {
+	_c.Run(run)
+	return _c
+}

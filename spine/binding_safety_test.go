@@ -1,9 +1,11 @@
 package spine
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
+	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
 	"github.com/evcc-io/spine-go/util"
 	"github.com/stretchr/testify/assert"
@@ -208,6 +210,100 @@ func (s *BindingSafetyTestSuite) Test_Sequential_Control_Transfer() {
 	assert.Nil(s.T(), err, "EM2 can now take control after EM1 released it")
 
 	// This sequential transfer prevents conflicts while allowing flexibility
+}
+
+func (s *BindingSafetyTestSuite) Test_Approval_Denied() {
+	var gotLocal api.FeatureLocalInterface
+	var gotRemote api.FeatureRemoteInterface
+	s.bindingManager.SetApprovalCallback(func(localFeature api.FeatureLocalInterface, remoteFeature api.FeatureRemoteInterface) bool {
+		gotLocal, gotRemote = localFeature, remoteFeature
+		return false
+	})
+
+	binding1 := model.BindingManagementRequestCallType{
+		ClientAddress:     s.em1LoadControl.Address(),
+		ServerAddress:     s.evseLoadControl.Address(),
+		ServerFeatureType: util.Ptr(model.FeatureTypeTypeLoadControl),
+	}
+	err := s.bindingManager.AddBinding(s.energyManager1, binding1)
+	assert.NotNil(s.T(), err, "the application denied the binding")
+	assert.False(s.T(), s.bindingManager.HasBinding(binding1.ClientAddress, binding1.ServerAddress))
+	assert.Equal(s.T(), api.FeatureLocalInterface(s.evseLoadControl), gotLocal)
+	assert.Equal(s.T(), api.FeatureRemoteInterface(s.em1LoadControl), gotRemote)
+}
+
+func (s *BindingSafetyTestSuite) Test_Approval_ReplacesExistingBinding() {
+	writeHandler := &WriteMessageHandler{}
+	s.energyManager1.sender = NewSender(writeHandler)
+	s.evse.AddRemoteDeviceForSki(s.energyManager1.Ski(), s.energyManager1)
+	s.evse.AddRemoteDeviceForSki(s.energyManager2.Ski(), s.energyManager2)
+
+	binding1 := model.BindingManagementRequestCallType{
+		ClientAddress:     s.em1LoadControl.Address(),
+		ServerAddress:     s.evseLoadControl.Address(),
+		ServerFeatureType: util.Ptr(model.FeatureTypeTypeLoadControl),
+	}
+	binding2 := model.BindingManagementRequestCallType{
+		ClientAddress:     s.em2LoadControl.Address(),
+		ServerAddress:     s.evseLoadControl.Address(),
+		ServerFeatureType: util.Ptr(model.FeatureTypeTypeLoadControl),
+	}
+
+	// Energy Manager 1 got its binding before the application decided
+	assert.Nil(s.T(), s.bindingManager.AddBinding(s.energyManager1, binding1))
+
+	// only Energy Manager 2 is allowed to control the EVSE
+	calls := 0
+	approveEM2 := false
+	s.bindingManager.SetApprovalCallback(func(_ api.FeatureLocalInterface, remoteFeature api.FeatureRemoteInterface) bool {
+		calls++
+		return approveEM2 && remoteFeature.Device().Ski() == s.energyManager2.Ski()
+	})
+
+	// a denied request leaves the existing binding untouched
+	assert.NotNil(s.T(), s.bindingManager.AddBinding(s.energyManager2, binding2))
+	assert.True(s.T(), s.bindingManager.HasBinding(binding1.ClientAddress, binding1.ServerAddress))
+	assert.Nil(s.T(), writeHandler.LastMessage())
+
+	// an approved request replaces it
+	approveEM2 = true
+	assert.Nil(s.T(), s.bindingManager.AddBinding(s.energyManager2, binding2))
+	assert.Equal(s.T(), 2, calls)
+	assert.False(s.T(), s.bindingManager.HasBinding(binding1.ClientAddress, binding1.ServerAddress))
+	assert.True(s.T(), s.bindingManager.HasBinding(binding2.ClientAddress, binding2.ServerAddress))
+	assert.Len(s.T(), s.bindingManager.BindingsForFeatureAddress(*s.evseLoadControl.Address()), 1)
+
+	// Energy Manager 1 is told that its binding is gone
+	var datagram model.Datagram
+	assert.Nil(s.T(), json.Unmarshal(writeHandler.LastMessage(), &datagram))
+	header := datagram.Datagram.Header
+	assert.Equal(s.T(), NodeManagementAddress(s.evse.Address()), header.AddressSource)
+	assert.Equal(s.T(), NodeManagementAddress(s.energyManager1.Address()), header.AddressDestination)
+	assert.Equal(s.T(), model.CmdClassifierTypeCall, *header.CmdClassifier)
+	deleteCall := datagram.Datagram.Payload.Cmd[0].NodeManagementBindingDeleteCall
+	if assert.NotNil(s.T(), deleteCall) && assert.NotNil(s.T(), deleteCall.BindingDelete) {
+		assert.Equal(s.T(), binding1.ClientAddress, deleteCall.BindingDelete.ClientAddress)
+		assert.Equal(s.T(), binding1.ServerAddress, deleteCall.BindingDelete.ServerAddress)
+	}
+
+	// repeating the request of the bound client does not ask again
+	assert.Nil(s.T(), s.bindingManager.AddBinding(s.energyManager2, binding2))
+	assert.Equal(s.T(), 2, calls)
+}
+
+func (s *BindingSafetyTestSuite) Test_Approval_NotAskedForLocalClient() {
+	s.bindingManager.SetApprovalCallback(func(api.FeatureLocalInterface, api.FeatureRemoteInterface) bool {
+		s.T().Error("the approval callback must only be asked for bindings to local server features")
+		return false
+	})
+
+	localClient := s.evseEntity.GetOrAddFeature(model.FeatureTypeTypeMeasurement, model.RoleTypeClient)
+	binding := model.BindingManagementRequestCallType{
+		ClientAddress:     localClient.Address(),
+		ServerAddress:     s.evMeasurement.Address(),
+		ServerFeatureType: util.Ptr(model.FeatureTypeTypeMeasurement),
+	}
+	assert.Nil(s.T(), s.bindingManager.AddBinding(s.ev, binding))
 }
 
 func TestBindingSafetyTestSuite(t *testing.T) {

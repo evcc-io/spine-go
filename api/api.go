@@ -12,8 +12,20 @@ type EventHandlerInterface interface {
 
 /* Binding Manager */
 
+// Callback function used to decide if a binding request of remoteFeature to localFeature should be allowed
+//
+// It is invoked while the request is processed and has to return without waiting for other SPINE messages
+type BindingApprovalCallbackFunc func(localFeature FeatureLocalInterface, remoteFeature FeatureRemoteInterface) bool
+
 // implemented by BindingManagerImpl
 type BindingManagerInterface interface {
+	// Set the callback which decides whether a remote client feature may bind to a local server feature
+	//
+	// Without a callback the first binding to a local server feature is accepted and every further one
+	// is rejected. With a callback every such request is passed to it. An approved request replaces an
+	// existing binding of the server feature, and the previously bound client is sent a binding delete call.
+	// Use nil to remove the callback
+	SetApprovalCallback(function BindingApprovalCallbackFunc)
 	// Add a binding between a client and server feature where one of each is local and the other one is remote
 	AddBinding(remoteDevice DeviceRemoteInterface, data model.BindingManagementRequestCallType) error
 	// Remove a binding between a client and server feature where one of each is local and the other one is remote
