@@ -253,6 +253,29 @@ func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPa
 	}
 	newData = mergeData
 
+	// STEP 4c: A stored entry with incomplete identifiers and no data (e.g. from a full
+	// reply listing only measurementIds) is a placeholder. Drop it when a new item
+	// carries the same identifiers, the merge would otherwise keep both.
+	// Remote writes cannot add entries, so there is nothing to replace it with.
+	if !remoteWrite {
+		existingData = slices.DeleteFunc(existingData, func(existing T) bool {
+			if HasIdentifiers(existing) || !hasPrimaryKeyOnly(existing) {
+				return false
+			}
+
+			keys := fieldNamesWithEEBusTag(EEBusTagKey, existing)
+			ev := reflect.ValueOf(existing)
+
+			return slices.ContainsFunc(newData, func(item T) bool {
+				nv := reflect.ValueOf(item)
+				return !slices.ContainsFunc(keys, func(key string) bool {
+					ef, nf := ev.FieldByName(key), nv.FieldByName(key)
+					return !ef.IsNil() && (nf.IsNil() || ef.Elem().Interface() != nf.Elem().Interface())
+				})
+			})
+		})
+	}
+
 	// STEP 5: Merge new data with existing entries
 	// Combine the filtered new data with existing data using SPINE merge semantics.
 	// This handles key matching, field copying, and maintains data consistency.
