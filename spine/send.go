@@ -32,8 +32,8 @@ type Sender struct {
 	msgNum uint64 // 64bit values need to be defined on top of the struct to make atomic commands work on 32bit systems
 
 	// the last 100 notify messages, to find the matching item for result errors being returned
-	datagramNotifyCache map[model.MsgCounterType]model.DatagramType
-	datagramNotifyKeys  []model.MsgCounterType // the cached keys, least recently used first
+	// least recently used first
+	datagramNotifyCache []model.DatagramType
 
 	writeHandler shipapi.ShipConnectionDataWriterInterface
 
@@ -49,9 +49,8 @@ var _ api.SenderInterface = (*Sender)(nil)
 
 func NewSender(writeI shipapi.ShipConnectionDataWriterInterface) api.SenderInterface {
 	return &Sender{
-		datagramNotifyCache: make(map[model.MsgCounterType]model.DatagramType),
-		writeHandler:        writeI,
-		reqMsgCache:         make(reqMsgCacheData),
+		writeHandler: writeI,
+		reqMsgCache:  make(reqMsgCacheData),
 	}
 }
 
@@ -60,13 +59,18 @@ func (c *Sender) DatagramForMsgCounter(msgCounter model.MsgCounterType) (model.D
 	c.muxNotifyCache.Lock()
 	defer c.muxNotifyCache.Unlock()
 
-	if datagram, ok := c.datagramNotifyCache[msgCounter]; ok {
-		// a read keeps the entry from being evicted next
-		c.datagramNotifyKeys = append(slices.DeleteFunc(c.datagramNotifyKeys, func(k model.MsgCounterType) bool { return k == msgCounter }), msgCounter)
-		return datagram, nil
+	index := slices.IndexFunc(c.datagramNotifyCache, func(d model.DatagramType) bool {
+		return *d.Header.MsgCounter == msgCounter
+	})
+	if index < 0 {
+		return model.DatagramType{}, errors.New("msgCounter not found")
 	}
 
-	return model.DatagramType{}, errors.New("msgCounter not found")
+	// a read keeps the entry from being evicted next
+	datagram := c.datagramNotifyCache[index]
+	c.datagramNotifyCache = append(slices.Delete(c.datagramNotifyCache, index, index+1), datagram)
+
+	return datagram, nil
 }
 
 func (c *Sender) sendSpineMessage(datagram model.DatagramType) error {
@@ -302,12 +306,10 @@ func (c *Sender) Notify(senderAddress, destinationAddress *model.FeatureAddressT
 	}
 
 	c.muxNotifyCache.Lock()
-	if len(c.datagramNotifyKeys) == datagramNotifyCacheSize {
-		delete(c.datagramNotifyCache, c.datagramNotifyKeys[0])
-		c.datagramNotifyKeys = c.datagramNotifyKeys[1:]
+	if len(c.datagramNotifyCache) == datagramNotifyCacheSize {
+		c.datagramNotifyCache = c.datagramNotifyCache[1:]
 	}
-	c.datagramNotifyKeys = append(c.datagramNotifyKeys, *msgCounter)
-	c.datagramNotifyCache[*msgCounter] = datagram
+	c.datagramNotifyCache = append(c.datagramNotifyCache, datagram)
 	c.muxNotifyCache.Unlock()
 
 	return msgCounter, c.sendSpineMessage(datagram)
