@@ -5,18 +5,7 @@ package model
 var _ Updater = (*LoadControlEventListDataType)(nil)
 
 func (r *LoadControlEventListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []LoadControlEventDataType
-	if newList != nil {
-		newData = newList.(*LoadControlEventListDataType).LoadControlEventData
-	}
-
-	data, success := UpdateList(remoteWrite, r.LoadControlEventData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.LoadControlEventData = data
-	}
-
-	return data, success
+	return updateListField(&r.LoadControlEventData, newList, func(l *LoadControlEventListDataType) []LoadControlEventDataType { return l.LoadControlEventData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // LoadControlStateListDataType
@@ -24,18 +13,7 @@ func (r *LoadControlEventListDataType) UpdateList(remoteWrite, persist bool, new
 var _ Updater = (*LoadControlStateListDataType)(nil)
 
 func (r *LoadControlStateListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []LoadControlStateDataType
-	if newList != nil {
-		newData = newList.(*LoadControlStateListDataType).LoadControlStateData
-	}
-
-	data, success := UpdateList(remoteWrite, r.LoadControlStateData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.LoadControlStateData = data
-	}
-
-	return data, success
+	return updateListField(&r.LoadControlStateData, newList, func(l *LoadControlStateListDataType) []LoadControlStateDataType { return l.LoadControlStateData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // LoadControlLimitListDataType
@@ -43,18 +21,7 @@ func (r *LoadControlStateListDataType) UpdateList(remoteWrite, persist bool, new
 var _ Updater = (*LoadControlLimitListDataType)(nil)
 
 func (r *LoadControlLimitListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []LoadControlLimitDataType
-	if newList != nil {
-		newData = newList.(*LoadControlLimitListDataType).LoadControlLimitData
-	}
-
-	data, success := UpdateList(remoteWrite, r.LoadControlLimitData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.LoadControlLimitData = data
-	}
-
-	return data, success
+	return updateListField(&r.LoadControlLimitData, newList, func(l *LoadControlLimitListDataType) []LoadControlLimitDataType { return l.LoadControlLimitData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // LoadControlLimitConstraintsListDataType
@@ -62,18 +29,9 @@ func (r *LoadControlLimitListDataType) UpdateList(remoteWrite, persist bool, new
 var _ Updater = (*LoadControlLimitConstraintsListDataType)(nil)
 
 func (r *LoadControlLimitConstraintsListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []LoadControlLimitConstraintsDataType
-	if newList != nil {
-		newData = newList.(*LoadControlLimitConstraintsListDataType).LoadControlLimitConstraintsData
-	}
-
-	data, success := UpdateList(remoteWrite, r.LoadControlLimitConstraintsData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.LoadControlLimitConstraintsData = data
-	}
-
-	return data, success
+	return updateListField(&r.LoadControlLimitConstraintsData, newList, func(l *LoadControlLimitConstraintsListDataType) []LoadControlLimitConstraintsDataType {
+		return l.LoadControlLimitConstraintsData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // LoadControlLimitDescriptionListDataType
@@ -81,16 +39,7 @@ func (r *LoadControlLimitConstraintsListDataType) UpdateList(remoteWrite, persis
 var _ Updater = (*LoadControlLimitDescriptionListDataType)(nil)
 
 func (r *LoadControlLimitDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []LoadControlLimitDescriptionDataType
-	if newList != nil {
-		newData = newList.(*LoadControlLimitDescriptionListDataType).LoadControlLimitDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.LoadControlLimitDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.LoadControlLimitDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.LoadControlLimitDescriptionData, newList, func(l *LoadControlLimitDescriptionListDataType) []LoadControlLimitDescriptionDataType {
+		return l.LoadControlLimitDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }

@@ -5,18 +5,7 @@ package model
 var _ Updater = (*TaskManagementJobListDataType)(nil)
 
 func (r *TaskManagementJobListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TaskManagementJobDataType
-	if newList != nil {
-		newData = newList.(*TaskManagementJobListDataType).TaskManagementJobData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TaskManagementJobData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TaskManagementJobData = data
-	}
-
-	return data, success
+	return updateListField(&r.TaskManagementJobData, newList, func(l *TaskManagementJobListDataType) []TaskManagementJobDataType { return l.TaskManagementJobData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TaskManagementJobRelationListDataType
@@ -24,18 +13,9 @@ func (r *TaskManagementJobListDataType) UpdateList(remoteWrite, persist bool, ne
 var _ Updater = (*TaskManagementJobRelationListDataType)(nil)
 
 func (r *TaskManagementJobRelationListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TaskManagementJobRelationDataType
-	if newList != nil {
-		newData = newList.(*TaskManagementJobRelationListDataType).TaskManagementJobRelationData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TaskManagementJobRelationData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TaskManagementJobRelationData = data
-	}
-
-	return data, success
+	return updateListField(&r.TaskManagementJobRelationData, newList, func(l *TaskManagementJobRelationListDataType) []TaskManagementJobRelationDataType {
+		return l.TaskManagementJobRelationData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TaskManagementJobDescriptionListDataType
@@ -43,16 +23,7 @@ func (r *TaskManagementJobRelationListDataType) UpdateList(remoteWrite, persist 
 var _ Updater = (*TaskManagementJobDescriptionListDataType)(nil)
 
 func (r *TaskManagementJobDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TaskManagementJobDescriptionDataType
-	if newList != nil {
-		newData = newList.(*TaskManagementJobDescriptionListDataType).TaskManagementJobDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TaskManagementJobDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TaskManagementJobDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.TaskManagementJobDescriptionData, newList, func(l *TaskManagementJobDescriptionListDataType) []TaskManagementJobDescriptionDataType {
+		return l.TaskManagementJobDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
