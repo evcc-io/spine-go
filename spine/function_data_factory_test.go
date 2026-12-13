@@ -1,6 +1,8 @@
 package spine
 
 import (
+	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/evcc-io/spine-go/api"
@@ -94,4 +96,59 @@ func TestFunctionDataFactory_NodeMgmtFeatureType(t *testing.T) {
 func TestFunctionDataFactory_unknownFunctionDataType(t *testing.T) {
 	assert.PanicsWithError(t, "only FunctionData and FunctionDataCmd are supported",
 		func() { CreateFunctionData[int](model.FeatureTypeTypeDeviceClassification) })
+}
+
+// Every function of model.CmdType has to be created by the factory with the
+// data type of its CmdType field, so that a new function cannot be forgotten.
+func TestFunctionDataFactory_CoversCmdType(t *testing.T) {
+	// functions that no feature creates a function data for
+	notInFactory := []model.FunctionType{
+		// handled by NodeManagement or the message handling itself
+		model.FunctionTypeBindingManagementDeleteCall,
+		model.FunctionTypeBindingManagementRequestCall,
+		model.FunctionTypeNodeManagementBindingDeleteCall,
+		model.FunctionTypeNodeManagementBindingRequestCall,
+		model.FunctionTypeNodeManagementSubscriptionDeleteCall,
+		model.FunctionTypeNodeManagementSubscriptionRequestCall,
+		model.FunctionTypeResultData,
+		model.FunctionTypeSubscriptionManagementDeleteCall,
+		model.FunctionTypeSubscriptionManagementRequestCall,
+		// data functions without a feature type in the model
+		model.FunctionTypeBindingManagementEntryListData,
+		model.FunctionTypeCommodityListData,
+		model.FunctionTypeSpecificationVersionListData,
+		model.FunctionTypeSubscriptionManagementEntryListData,
+		model.FunctionTypeUseCaseInformationListData,
+	}
+
+	created := make(map[model.FunctionType]reflect.Type)
+	for _, featureType := range []model.FeatureTypeType{model.FeatureTypeTypeGeneric, model.FeatureTypeTypeNodeManagement} {
+		for _, fd := range CreateFunctionData[api.FunctionDataInterface](featureType) {
+			_, exists := created[fd.FunctionType()]
+			assert.False(t, exists, "%s is created more than once", fd.FunctionType())
+			created[fd.FunctionType()] = reflect.TypeOf(fd.DataCopyAny())
+		}
+	}
+
+	cmdType := reflect.TypeOf(model.CmdType{})
+	for i := range cmdType.NumField() {
+		field := cmdType.Field(i)
+		fct, ok := model.EEBusTags(field)[model.EEBusTagFunction]
+		if !ok {
+			continue
+		}
+		function := model.FunctionType(fct)
+
+		dataType, exists := created[function]
+		delete(created, function)
+		if slices.Contains(notInFactory, function) {
+			assert.False(t, exists, "%s is created, remove it from notInFactory", function)
+			continue
+		}
+		if assert.True(t, exists, "%s is not created for any feature", function) {
+			assert.Equal(t, field.Type, dataType, "%s is created with the wrong data type", function)
+		}
+	}
+
+	assert.Empty(t, created, "created functions that are not in model.CmdType")
 }
