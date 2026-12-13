@@ -2,12 +2,12 @@ package spine
 
 import (
 	"fmt"
+	"reflect"
 	"sync"
 
 	"github.com/evcc-io/ship-go/logging"
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
-	"github.com/evcc-io/spine-go/util"
 )
 
 type FunctionData[T any] struct {
@@ -32,7 +32,8 @@ func (r *FunctionData[T]) FunctionType() model.FunctionType {
 }
 
 func (r *FunctionData[T]) SupportsPartialWrite() bool {
-	return util.Implements[T, model.Updater]()
+	_, ok := any((*T)(nil)).(model.Updater)
+	return ok
 }
 
 func (r *FunctionData[T]) DataCopy() *T {
@@ -67,7 +68,7 @@ func (r *FunctionData[T]) UpdateData(remoteWrite, persist bool, newData *T, filt
 	}
 
 	if !r.SupportsPartialWrite() {
-		return nil, model.NewErrorTypeFromString(fmt.Sprintf("partial updates are not supported for type '%s'", util.Type[T]().Name()))
+		return nil, model.NewErrorTypeFromString(fmt.Sprintf("partial updates are not supported for type '%s'", reflect.TypeFor[T]().Name()))
 	}
 
 	if r.data == nil {
