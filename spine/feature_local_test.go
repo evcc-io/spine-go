@@ -3,6 +3,7 @@ package spine
 import (
 	"errors"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -69,6 +70,81 @@ func (s *LocalFeatureTestSuite) TestDeviceClassification_ResponseCB() {
 	assert.NotNil(s.T(), err)
 
 	s.localFeature.AddResultCallback(testFct)
+}
+
+func (s *LocalFeatureTestSuite) pendingResponseCallbacks(msgCounter model.MsgCounterType) int {
+	f := s.localFeature.(*FeatureLocal)
+	f.muxResponseCB.Lock()
+	defer f.muxResponseCB.Unlock()
+
+	return len(f.responseMsgCallback[msgCounter])
+}
+
+func (s *LocalFeatureTestSuite) Test_ResponseCB_Unanswered() {
+	timeout := responseCallbackTimeout
+	responseCallbackTimeout = 10 * time.Millisecond
+	defer func() { responseCallbackTimeout = timeout }()
+
+	var calls atomic.Int32
+	msgCounter := model.MsgCounterType(100)
+	err := s.localFeature.AddResponseCallback(msgCounter, func(msg api.ResponseMessage) { calls.Add(1) })
+	assert.Nil(s.T(), err)
+	assert.Equal(s.T(), 1, s.pendingResponseCallbacks(msgCounter))
+
+	assert.Eventually(s.T(), func() bool {
+		return s.pendingResponseCallbacks(msgCounter) == 0
+	}, time.Second, 5*time.Millisecond)
+	assert.Equal(s.T(), int32(0), calls.Load())
+
+	f := s.localFeature.(*FeatureLocal)
+	f.muxResponseCB.Lock()
+	assert.Empty(s.T(), f.responseMsgCallback)
+	f.muxResponseCB.Unlock()
+}
+
+// the expiry of a callback must not remove a later callback for the same msgCounter
+func (s *LocalFeatureTestSuite) Test_ResponseCB_UnansweredKeepsLater() {
+	timeout := responseCallbackTimeout
+	defer func() { responseCallbackTimeout = timeout }()
+
+	var early, late atomic.Int32
+	msgCounter := model.MsgCounterType(100)
+
+	responseCallbackTimeout = 10 * time.Millisecond
+	err := s.localFeature.AddResponseCallback(msgCounter, func(msg api.ResponseMessage) { early.Add(1) })
+	assert.Nil(s.T(), err)
+
+	responseCallbackTimeout = time.Hour
+	err = s.localFeature.AddResponseCallback(msgCounter, func(msg api.ResponseMessage) { late.Add(1) })
+	assert.Nil(s.T(), err)
+
+	assert.Eventually(s.T(), func() bool {
+		return s.pendingResponseCallbacks(msgCounter) == 1
+	}, time.Second, 5*time.Millisecond)
+
+	s.localFeature.(*FeatureLocal).processResponseMsgCallbacks(msgCounter, api.ResponseMessage{})
+
+	assert.Eventually(s.T(), func() bool { return late.Load() == 1 }, time.Second, 5*time.Millisecond)
+	assert.Equal(s.T(), int32(0), early.Load())
+	assert.Equal(s.T(), 0, s.pendingResponseCallbacks(msgCounter))
+}
+
+// an answered callback runs once and its expiry is stopped
+func (s *LocalFeatureTestSuite) Test_ResponseCB_Answered() {
+	timeout := responseCallbackTimeout
+	responseCallbackTimeout = 10 * time.Millisecond
+	defer func() { responseCallbackTimeout = timeout }()
+
+	var calls atomic.Int32
+	msgCounter := model.MsgCounterType(100)
+	err := s.localFeature.AddResponseCallback(msgCounter, func(msg api.ResponseMessage) { calls.Add(1) })
+	assert.Nil(s.T(), err)
+
+	s.localFeature.(*FeatureLocal).processResponseMsgCallbacks(msgCounter, api.ResponseMessage{})
+	assert.Equal(s.T(), 0, s.pendingResponseCallbacks(msgCounter))
+
+	time.Sleep(50 * time.Millisecond)
+	assert.Equal(s.T(), int32(1), calls.Load())
 }
 
 func (s *LocalFeatureTestSuite) TestDeviceClassification_Request_Reply() {
