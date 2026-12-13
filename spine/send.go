@@ -16,6 +16,7 @@ import (
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
 	"github.com/evcc-io/spine-go/util"
+	"github.com/golanguzb70/lrucache"
 )
 
 type reqMsgCacheEntry struct {
@@ -28,10 +29,8 @@ type reqMsgCacheData map[model.MsgCounterType]reqMsgCacheEntry
 type Sender struct {
 	msgNum uint64 // 64bit values need to be defined on top of the struct to make atomic commands work on 32bit systems
 
-	// the last 100 notify messages, to find the matching item for result errors being returned
-	datagramNotifyCache map[model.MsgCounterType]model.DatagramType
-	datagramNotifyKeys  [100]model.MsgCounterType // ring of the cached keys, the oldest is replaced
-	datagramNotifyNext  int
+	// we cache the last 100 notify messages, so we can find the matching item for result errors being returned
+	datagramNotifyCache *lrucache.LRUCache[model.MsgCounterType, model.DatagramType]
 
 	writeHandler shipapi.ShipConnectionDataWriterInterface
 
@@ -46,8 +45,9 @@ type Sender struct {
 var _ api.SenderInterface = (*Sender)(nil)
 
 func NewSender(writeI shipapi.ShipConnectionDataWriterInterface) api.SenderInterface {
+	cache := lrucache.New[model.MsgCounterType, model.DatagramType](100, 0)
 	return &Sender{
-		datagramNotifyCache: make(map[model.MsgCounterType]model.DatagramType),
+		datagramNotifyCache: &cache,
 		writeHandler:        writeI,
 		reqMsgCache:         make(reqMsgCacheData),
 	}
@@ -58,7 +58,7 @@ func (c *Sender) DatagramForMsgCounter(msgCounter model.MsgCounterType) (model.D
 	c.muxNotifyCache.RLock()
 	defer c.muxNotifyCache.RUnlock()
 
-	if datagram, ok := c.datagramNotifyCache[msgCounter]; ok {
+	if datagram, ok := c.datagramNotifyCache.Get(msgCounter); ok {
 		return datagram, nil
 	}
 
@@ -298,10 +298,7 @@ func (c *Sender) Notify(senderAddress, destinationAddress *model.FeatureAddressT
 	}
 
 	c.muxNotifyCache.Lock()
-	delete(c.datagramNotifyCache, c.datagramNotifyKeys[c.datagramNotifyNext])
-	c.datagramNotifyKeys[c.datagramNotifyNext] = *msgCounter
-	c.datagramNotifyNext = (c.datagramNotifyNext + 1) % len(c.datagramNotifyKeys)
-	c.datagramNotifyCache[*msgCounter] = datagram
+	c.datagramNotifyCache.Put(*msgCounter, datagram)
 	c.muxNotifyCache.Unlock()
 
 	return msgCounter, c.sendSpineMessage(datagram)
