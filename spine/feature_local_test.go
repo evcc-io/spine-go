@@ -1454,7 +1454,7 @@ func (s *LocalFeatureTestSuite) Test_Write_Callback_Two_CleanCachesConcurrently(
 
 func (s *LocalFeatureTestSuite) Test_Write_Callback_CleanCachesStopsTimeout() {
 	tempLSFWrite := s.localServerFeatureWrite
-	tempLSFWrite.SetWriteApprovalTimeout(time.Millisecond * 10)
+	tempLSFWrite.SetWriteApprovalTimeout(time.Minute)
 
 	// the write is never approved
 	cb := func(msg *api.Message) {}
@@ -1479,11 +1479,18 @@ func (s *LocalFeatureTestSuite) Test_Write_Callback_CleanCachesStopsTimeout() {
 	s.senderMock.EXPECT().ResultError(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 
 	// disconnect before the timeout fires
+	fl := tempLSFWrite.(*FeatureLocal)
 	assert.Nil(s.T(), tempLSFWrite.HandleMessage(newMsg()))
+	fl.muxResponseCB.Lock()
+	timer := fl.pendingWriteApprovals[ski][1]
+	fl.muxResponseCB.Unlock()
+	assert.NotNil(s.T(), timer)
 	tempLSFWrite.CleanWriteApprovalCaches(ski)
+	// false: the timer was already stopped
+	assert.False(s.T(), timer.Stop())
 
 	// disconnect while the fired timeout waits for the lock
-	fl := tempLSFWrite.(*FeatureLocal)
+	tempLSFWrite.SetWriteApprovalTimeout(time.Millisecond * 10)
 	fl.muxWriteReceived.Lock()
 	assert.Nil(s.T(), tempLSFWrite.HandleMessage(newMsg()))
 	// a timer of the same duration created afterwards fires after the write approval timer
