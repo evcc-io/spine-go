@@ -5,18 +5,7 @@ package model
 var _ Updater = (*TimeTableListDataType)(nil)
 
 func (r *TimeTableListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TimeTableDataType
-	if newList != nil {
-		newData = newList.(*TimeTableListDataType).TimeTableData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TimeTableData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TimeTableData = data
-	}
-
-	return data, success
+	return updateListField(&r.TimeTableData, newList, func(l *TimeTableListDataType) []TimeTableDataType { return l.TimeTableData }, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TimeTableConstraintsListDataType
@@ -24,18 +13,9 @@ func (r *TimeTableListDataType) UpdateList(remoteWrite, persist bool, newList an
 var _ Updater = (*TimeTableConstraintsListDataType)(nil)
 
 func (r *TimeTableConstraintsListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TimeTableConstraintsDataType
-	if newList != nil {
-		newData = newList.(*TimeTableConstraintsListDataType).TimeTableConstraintsData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TimeTableConstraintsData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TimeTableConstraintsData = data
-	}
-
-	return data, success
+	return updateListField(&r.TimeTableConstraintsData, newList, func(l *TimeTableConstraintsListDataType) []TimeTableConstraintsDataType {
+		return l.TimeTableConstraintsData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // TimeTableDescriptionListDataType
@@ -43,16 +23,7 @@ func (r *TimeTableConstraintsListDataType) UpdateList(remoteWrite, persist bool,
 var _ Updater = (*TimeTableDescriptionListDataType)(nil)
 
 func (r *TimeTableDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []TimeTableDescriptionDataType
-	if newList != nil {
-		newData = newList.(*TimeTableDescriptionListDataType).TimeTableDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.TimeTableDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.TimeTableDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.TimeTableDescriptionData, newList, func(l *TimeTableDescriptionListDataType) []TimeTableDescriptionDataType {
+		return l.TimeTableDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }

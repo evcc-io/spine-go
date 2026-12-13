@@ -5,18 +5,9 @@ package model
 var _ Updater = (*ElectricalConnectionStateListDataType)(nil)
 
 func (r *ElectricalConnectionStateListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []ElectricalConnectionStateDataType
-	if newList != nil {
-		newData = newList.(*ElectricalConnectionStateListDataType).ElectricalConnectionStateData
-	}
-
-	data, success := UpdateList(remoteWrite, r.ElectricalConnectionStateData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.ElectricalConnectionStateData = data
-	}
-
-	return data, success
+	return updateListField(&r.ElectricalConnectionStateData, newList, func(l *ElectricalConnectionStateListDataType) []ElectricalConnectionStateDataType {
+		return l.ElectricalConnectionStateData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // ElectricalConnectionPermittedValueSetListDataType
@@ -24,18 +15,9 @@ func (r *ElectricalConnectionStateListDataType) UpdateList(remoteWrite, persist 
 var _ Updater = (*ElectricalConnectionPermittedValueSetListDataType)(nil)
 
 func (r *ElectricalConnectionPermittedValueSetListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []ElectricalConnectionPermittedValueSetDataType
-	if newList != nil {
-		newData = newList.(*ElectricalConnectionPermittedValueSetListDataType).ElectricalConnectionPermittedValueSetData
-	}
-
-	data, success := UpdateList(remoteWrite, r.ElectricalConnectionPermittedValueSetData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.ElectricalConnectionPermittedValueSetData = data
-	}
-
-	return data, success
+	return updateListField(&r.ElectricalConnectionPermittedValueSetData, newList, func(l *ElectricalConnectionPermittedValueSetListDataType) []ElectricalConnectionPermittedValueSetDataType {
+		return l.ElectricalConnectionPermittedValueSetData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // ElectricalConnectionDescriptionListDataType
@@ -43,18 +25,9 @@ func (r *ElectricalConnectionPermittedValueSetListDataType) UpdateList(remoteWri
 var _ Updater = (*ElectricalConnectionDescriptionListDataType)(nil)
 
 func (r *ElectricalConnectionDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []ElectricalConnectionDescriptionDataType
-	if newList != nil {
-		newData = newList.(*ElectricalConnectionDescriptionListDataType).ElectricalConnectionDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.ElectricalConnectionDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.ElectricalConnectionDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.ElectricalConnectionDescriptionData, newList, func(l *ElectricalConnectionDescriptionListDataType) []ElectricalConnectionDescriptionDataType {
+		return l.ElectricalConnectionDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // ElectricalConnectionCharacteristicListDataType
@@ -62,18 +35,9 @@ func (r *ElectricalConnectionDescriptionListDataType) UpdateList(remoteWrite, pe
 var _ Updater = (*ElectricalConnectionCharacteristicListDataType)(nil)
 
 func (r *ElectricalConnectionCharacteristicListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []ElectricalConnectionCharacteristicDataType
-	if newList != nil {
-		newData = newList.(*ElectricalConnectionCharacteristicListDataType).ElectricalConnectionCharacteristicData
-	}
-
-	data, success := UpdateList(remoteWrite, r.ElectricalConnectionCharacteristicData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.ElectricalConnectionCharacteristicData = data
-	}
-
-	return data, success
+	return updateListField(&r.ElectricalConnectionCharacteristicData, newList, func(l *ElectricalConnectionCharacteristicListDataType) []ElectricalConnectionCharacteristicDataType {
+		return l.ElectricalConnectionCharacteristicData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
 
 // ElectricalConnectionParameterDescriptionListDataType
@@ -81,16 +45,7 @@ func (r *ElectricalConnectionCharacteristicListDataType) UpdateList(remoteWrite,
 var _ Updater = (*ElectricalConnectionParameterDescriptionListDataType)(nil)
 
 func (r *ElectricalConnectionParameterDescriptionListDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
-	var newData []ElectricalConnectionParameterDescriptionDataType
-	if newList != nil {
-		newData = newList.(*ElectricalConnectionParameterDescriptionListDataType).ElectricalConnectionParameterDescriptionData
-	}
-
-	data, success := UpdateList(remoteWrite, r.ElectricalConnectionParameterDescriptionData, newData, filterPartial, filterDelete, cmdFunction)
-
-	if success && persist {
-		r.ElectricalConnectionParameterDescriptionData = data
-	}
-
-	return data, success
+	return updateListField(&r.ElectricalConnectionParameterDescriptionData, newList, func(l *ElectricalConnectionParameterDescriptionListDataType) []ElectricalConnectionParameterDescriptionDataType {
+		return l.ElectricalConnectionParameterDescriptionData
+	}, remoteWrite, persist, filterPartial, filterDelete, cmdFunction)
 }
