@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/evcc-io/ship-go/logging"
@@ -15,6 +16,8 @@ type BindingManager struct {
 	localDevice api.DeviceLocalInterface
 
 	mux sync.Mutex // serializes read-modify-write of the binding data
+
+	approvalCallback api.BindingApprovalCallbackFunc
 }
 
 func NewBindingManager(localDevice api.DeviceLocalInterface) *BindingManager {
@@ -23,6 +26,14 @@ func NewBindingManager(localDevice api.DeviceLocalInterface) *BindingManager {
 	}
 
 	return c
+}
+
+// Set the callback which decides whether a remote client feature may bind to a local server feature
+func (c *BindingManager) SetApprovalCallback(function api.BindingApprovalCallbackFunc) {
+	c.mux.Lock()
+	defer c.mux.Unlock()
+
+	c.approvalCallback = function
 }
 
 // Add a binding between a client and server feature where one of each is local and the other one is remote
@@ -58,6 +69,22 @@ func (c *BindingManager) AddBinding(remoteDevice api.DeviceRemoteInterface, data
 		}
 	}
 
+	// the application decides about bindings to local server features
+	// the callback runs unlocked, so it may use the binding manager
+	approved := false
+	if localRole == model.RoleTypeServer {
+		c.mux.Lock()
+		approvalCallback := c.approvalCallback
+		c.mux.Unlock()
+
+		if approvalCallback != nil {
+			if !approvalCallback(localFeature, remoteFeature) {
+				return errors.New("the binding was denied by the application")
+			}
+			approved = true
+		}
+	}
+
 	c.mux.Lock()
 
 	// a concurrent call may have added the binding in the meantime
@@ -66,11 +93,21 @@ func (c *BindingManager) AddBinding(remoteDevice api.DeviceRemoteInterface, data
 		return nil
 	}
 
-	// a local feature can only have one remote binding for now
-	// see also https://github.com/evcc-io/spine-go/issues/25
+	bindingData := c.bindingData()
+
+	// a local server feature can only have one remote binding
+	// an approved request replaces the existing one, without an approval callback the first one wins
+	var replacedBindings []model.BindingManagementEntryDataType
 	if localRole == model.RoleTypeServer {
-		bindings := c.BindingsForFeatureAddress(*localFeature.Address())
-		if len(bindings) > 0 {
+		localAddress := *localFeature.Address()
+		bindingData.BindingEntry = slices.DeleteFunc(bindingData.BindingEntry, func(item model.BindingManagementEntryDataType) bool {
+			if !reflect.DeepEqual(*item.ClientAddress, localAddress) && !reflect.DeepEqual(*item.ServerAddress, localAddress) {
+				return false
+			}
+			replacedBindings = append(replacedBindings, item)
+			return true
+		})
+		if len(replacedBindings) > 0 && !approved {
 			c.mux.Unlock()
 			return errors.New("the server feature already has a binding")
 		}
@@ -82,12 +119,15 @@ func (c *BindingManager) AddBinding(remoteDevice api.DeviceRemoteInterface, data
 	}
 
 	nodeMgmt := c.localDevice.NodeManagement()
-	bindingData := c.bindingData()
 	bindingData.BindingEntry = append(bindingData.BindingEntry, bindingEntry)
 
 	nodeMgmt.SetData(model.FunctionTypeNodeManagementBindingData, bindingData)
 
 	c.mux.Unlock()
+
+	for _, item := range replacedBindings {
+		c.informReplacedClient(item)
+	}
 
 	payload := api.EventPayload{
 		Ski:          remoteDevice.Ski(),
@@ -102,6 +142,56 @@ func (c *BindingManager) AddBinding(remoteDevice api.DeviceRemoteInterface, data
 	c.localDevice.Events().Publish(payload)
 
 	return nil
+}
+
+// tell the client of a replaced binding and the application that the binding is gone
+func (c *BindingManager) informReplacedClient(binding model.BindingManagementEntryDataType) {
+	// the remote device may already be unregistered, then there is no one to inform
+	if binding.ClientAddress == nil || binding.ClientAddress.Device == nil {
+		return
+	}
+	remoteDevice := c.localDevice.RemoteDeviceForAddress(*binding.ClientAddress.Device)
+	if remoteDevice == nil {
+		return
+	}
+
+	// either party may delete a binding, see SPINE protocol spec 7.3.4
+	// Sender.Unbind can't be used, as it expects the local feature to be the client
+	cmd := model.CmdType{
+		NodeManagementBindingDeleteCall: NewNodeManagementBindingDeleteCallType(binding.ClientAddress, binding.ServerAddress),
+	}
+	if _, err := remoteDevice.Sender().Request(
+		model.CmdClassifierTypeCall,
+		NodeManagementAddress(binding.ServerAddress.Device),
+		NodeManagementAddress(binding.ClientAddress.Device),
+		true, []model.CmdType{cmd}); err != nil {
+		logging.Log().Debug("Sending binding delete call for replaced binding failed", err)
+	}
+
+	c.publishRemoved(remoteDevice, binding, *cmd.NodeManagementBindingDeleteCall.BindingDelete)
+}
+
+// inform about a deleted binding
+func (c *BindingManager) publishRemoved(
+	remoteDevice api.DeviceRemoteInterface,
+	binding model.BindingManagementEntryDataType,
+	data model.BindingManagementDeleteCallType) {
+	localFeature, remoteFeature, _, _, err := addressDetails(c.localDevice, remoteDevice, binding.ClientAddress, binding.ServerAddress)
+	if err != nil {
+		return
+	}
+
+	payload := api.EventPayload{
+		Ski:          remoteDevice.Ski(),
+		EventType:    api.EventTypeBindingChange,
+		ChangeType:   api.ElementChangeRemove,
+		Data:         data,
+		Device:       remoteDevice,
+		Entity:       remoteFeature.Entity(),
+		Feature:      remoteFeature,
+		LocalFeature: localFeature,
+	}
+	c.localDevice.Events().Publish(payload)
 }
 
 // Remove a binding between a client and server feature where one of each is local and the other one is remote
@@ -168,20 +258,7 @@ func (c *BindingManager) RemoveBinding(remoteDevice api.DeviceRemoteInterface, d
 	}
 
 	for _, item := range deletedBindings {
-		// inform about every deleted binding
-		if localFeature, remoteFeature, _, _, err := addressDetails(c.localDevice, remoteDevice, item.ClientAddress, item.ServerAddress); err == nil {
-			payload := api.EventPayload{
-				Ski:          remoteDevice.Ski(),
-				EventType:    api.EventTypeBindingChange,
-				ChangeType:   api.ElementChangeRemove,
-				Data:         data,
-				Device:       remoteDevice,
-				Entity:       remoteFeature.Entity(),
-				Feature:      remoteFeature,
-				LocalFeature: localFeature,
-			}
-			c.localDevice.Events().Publish(payload)
-		}
+		c.publishRemoved(remoteDevice, item, data)
 	}
 
 	return nil
