@@ -267,11 +267,7 @@ func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPa
 			ev := reflect.ValueOf(existing)
 
 			return slices.ContainsFunc(newData, func(item T) bool {
-				nv := reflect.ValueOf(item)
-				return !slices.ContainsFunc(keys, func(key string) bool {
-					ef, nf := ev.FieldByName(key), nv.FieldByName(key)
-					return !ef.IsNil() && (nf.IsNil() || ef.Elem().Interface() != nf.Elem().Interface())
-				})
+				return hasIdentifiersOf(keys, ev, reflect.ValueOf(item))
 			})
 		})
 	}
@@ -975,10 +971,7 @@ func copyToMatchingData[T any](remoteWrite bool, existingData []T, newData *T) (
 
 	for i := range existingData {
 		ev := reflect.ValueOf(&existingData[i]).Elem()
-		if !slices.ContainsFunc(keys, func(key string) bool {
-			nf, ef := nv.FieldByName(key), ev.FieldByName(key)
-			return !nf.IsNil() && (ef.IsNil() || nf.Elem().Interface() != ef.Elem().Interface())
-		}) {
+		if hasIdentifiersOf(keys, nv, ev) {
 			matched = true
 
 			if remoteWrite && !writeAllowed(existingData[i]) {
@@ -991,6 +984,14 @@ func copyToMatchingData[T any](remoteWrite bool, existingData []T, newData *T) (
 	}
 
 	return matched, success
+}
+
+// hasIdentifiersOf reports whether item has the same value for every identifier set in partial.
+func hasIdentifiersOf(keys []string, partial, item reflect.Value) bool {
+	return !slices.ContainsFunc(keys, func(key string) bool {
+		pf, f := partial.FieldByName(key), item.FieldByName(key)
+		return !pf.IsNil() && (f.IsNil() || pf.Elem().Interface() != f.Elem().Interface())
+	})
 }
 
 // deleteFilteredData executes selective deletion operations based on filter criteria.
