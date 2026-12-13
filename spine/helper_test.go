@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,8 +15,6 @@ import (
 	"github.com/evcc-io/spine-go/api"
 	"github.com/evcc-io/spine-go/model"
 	"github.com/evcc-io/spine-go/util"
-	"github.com/google/go-cmp/cmp"
-	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -137,8 +138,25 @@ func jsonDatagramEqual(t *testing.T, expectedJson, actualJson []byte) bool {
 		t.Fatal(err)
 	}
 
-	less := func(a, b model.FunctionPropertyType) bool { return string(*a.Function) < string(*b.Function) }
-	return cmp.Equal(expectedDatagram, actualDatagram, cmpopts.SortSlices(less))
+	sortSupportedFunctions(expectedDatagram)
+	sortSupportedFunctions(actualDatagram)
+	return reflect.DeepEqual(expectedDatagram, actualDatagram)
+}
+
+// the order of the supported functions of a feature is not defined
+func sortSupportedFunctions(datagram model.Datagram) {
+	for _, cmd := range datagram.Datagram.Payload.Cmd {
+		if cmd.NodeManagementDetailedDiscoveryData == nil {
+			continue
+		}
+		for _, feature := range cmd.NodeManagementDetailedDiscoveryData.FeatureInformation {
+			if feature.Description != nil {
+				slices.SortFunc(feature.Description.SupportedFunction, func(a, b model.FunctionPropertyType) int {
+					return strings.Compare(string(*a.Function), string(*b.Function))
+				})
+			}
+		}
+	}
 }
 
 func saveJsonToFile(t *testing.T, data json.RawMessage, fileName string) {
