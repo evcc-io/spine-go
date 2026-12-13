@@ -9,13 +9,15 @@ type TimeSeriesSlotCountType TimeSeriesSlotIdType
 type TimeSeriesTypeType string
 
 const (
-	TimeSeriesTypeTypePlan                     TimeSeriesTypeType = "plan"
-	TimeSeriesTypeTypeSingleDemand             TimeSeriesTypeType = "singleDemand"
-	TimeSeriesTypeTypeConstraints              TimeSeriesTypeType = "constraints"
-	TimeSeriesTypeTypeEnergyRequest            TimeSeriesTypeType = "energyRequest"
-	TimeSeriesTypeTypeDischargingEnergyRequest TimeSeriesTypeType = "dischargingEnergyRequest"
-	TimeSeriesTypeTypeConsumptionLimitCurve    TimeSeriesTypeType = "consumptionLimitCurve"
-	TimeSeriesTypeTypeProductionLimitCurve     TimeSeriesTypeType = "productionLimitCurve"
+	TimeSeriesTypeTypePlan                          TimeSeriesTypeType = "plan"
+	TimeSeriesTypeTypeSingleDemand                  TimeSeriesTypeType = "singleDemand"
+	TimeSeriesTypeTypeConstraints                   TimeSeriesTypeType = "constraints"
+	TimeSeriesTypeTypeEnergyRequest                 TimeSeriesTypeType = "energyRequest"
+	TimeSeriesTypeTypeDischargingEnergyRequest      TimeSeriesTypeType = "dischargingEnergyRequest"
+	TimeSeriesTypeTypeConsumptionLimitCurve         TimeSeriesTypeType = "consumptionLimitCurve"
+	TimeSeriesTypeTypeProductionLimitCurve          TimeSeriesTypeType = "productionLimitCurve"
+	TimeSeriesTypeTypeFallbackConsumptionLimitCurve TimeSeriesTypeType = "fallbackConsumptionLimitCurve"
+	TimeSeriesTypeTypeFallbackProductionLimitCurve  TimeSeriesTypeType = "fallbackProductionLimitCurve"
 )
 
 type TimeSeriesSlotType struct {
