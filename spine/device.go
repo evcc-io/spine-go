@@ -84,7 +84,7 @@ func (r *Device) DestinationData() model.NodeManagementDestinationDataType {
 			DeviceAddress: &model.DeviceAddressType{
 				Device: r.Address(),
 			},
-			DeviceType:        r.DeviceType(),
+			// no DeviceType: the SPINE schema does not allow it in the destination list
 			NetworkFeatureSet: r.FeatureSet(),
 		},
 	}

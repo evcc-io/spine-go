@@ -30,7 +30,6 @@
                                     "deviceAddress": {
                                         "device": "TestDeviceAddress"
                                     },
-                                    "deviceType": "EnergyManagementSystem",
                                     "networkFeatureSet": "smart"
                                 }
                             }
