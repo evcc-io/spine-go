@@ -155,15 +155,10 @@ func (c *BindingManager) informReplacedClient(binding model.BindingManagementEnt
 		return
 	}
 
-	data := model.BindingManagementDeleteCallType{
-		ClientAddress: binding.ClientAddress,
-		ServerAddress: binding.ServerAddress,
-	}
-
 	// either party may delete a binding, see SPINE protocol spec 7.3.4
 	// Sender.Unbind can't be used, as it expects the local feature to be the client
 	cmd := model.CmdType{
-		NodeManagementBindingDeleteCall: &model.NodeManagementBindingDeleteCallType{BindingDelete: &data},
+		NodeManagementBindingDeleteCall: NewNodeManagementBindingDeleteCallType(binding.ClientAddress, binding.ServerAddress),
 	}
 	if _, err := remoteDevice.Sender().Request(
 		model.CmdClassifierTypeCall,
@@ -173,7 +168,7 @@ func (c *BindingManager) informReplacedClient(binding model.BindingManagementEnt
 		logging.Log().Debug("Sending binding delete call for replaced binding failed", err)
 	}
 
-	c.publishRemoved(remoteDevice, binding, data)
+	c.publishRemoved(remoteDevice, binding, *cmd.NodeManagementBindingDeleteCall.BindingDelete)
 }
 
 // inform about a deleted binding

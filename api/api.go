@@ -24,6 +24,8 @@ type BindingManagerInterface interface {
 	// Without a callback the first binding to a local server feature is accepted and every further one
 	// is rejected. With a callback every such request is passed to it. An approved request replaces an
 	// existing binding of the server feature, and the previously bound client is sent a binding delete call.
+	// The callback should approve only one remote feature per local server feature at a time, otherwise
+	// competing clients replace each other repeatedly.
 	// Use nil to remove the callback
 	SetApprovalCallback(function BindingApprovalCallbackFunc)
 	// Add a binding between a client and server feature where one of each is local and the other one is remote

@@ -265,9 +265,30 @@ func (s *BindingSafetyTestSuite) Test_Approval_ReplacesExistingBinding() {
 	assert.True(s.T(), s.bindingManager.HasBinding(binding1.ClientAddress, binding1.ServerAddress))
 	assert.Nil(s.T(), writeHandler.LastMessage())
 
+	// core level handlers are called synchronously, application level handlers are not
+	eventHandler := newTestEventHandler("evse")
+	_ = s.evse.events.subscribe(api.EventHandlerLevelCore, eventHandler)
+	defer func() { _ = s.evse.events.unsubscribe(api.EventHandlerLevelCore, eventHandler) }()
+
 	// an approved request replaces it
 	approveEM2 = true
 	assert.Nil(s.T(), s.bindingManager.AddBinding(s.energyManager2, binding2))
+
+	// the application is told about the removed binding before the new one
+	var bindingEvents []api.EventPayload
+	for _, event := range eventHandler.receivedEvents() {
+		if event.EventType == api.EventTypeBindingChange {
+			bindingEvents = append(bindingEvents, event)
+		}
+	}
+	if assert.Len(s.T(), bindingEvents, 2) {
+		assert.Equal(s.T(), api.ElementChangeRemove, bindingEvents[0].ChangeType)
+		assert.Equal(s.T(), api.DeviceRemoteInterface(s.energyManager1), bindingEvents[0].Device)
+		assert.Equal(s.T(), api.FeatureRemoteInterface(s.em1LoadControl), bindingEvents[0].Feature)
+		assert.Equal(s.T(), api.FeatureLocalInterface(s.evseLoadControl), bindingEvents[0].LocalFeature)
+		assert.Equal(s.T(), api.ElementChangeAdd, bindingEvents[1].ChangeType)
+		assert.Equal(s.T(), api.DeviceRemoteInterface(s.energyManager2), bindingEvents[1].Device)
+	}
 	assert.Equal(s.T(), 2, calls)
 	assert.False(s.T(), s.bindingManager.HasBinding(binding1.ClientAddress, binding1.ServerAddress))
 	assert.True(s.T(), s.bindingManager.HasBinding(binding2.ClientAddress, binding2.ServerAddress))
