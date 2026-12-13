@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -18,6 +19,8 @@ import (
 	"github.com/evcc-io/spine-go/util"
 )
 
+const datagramNotifyCacheSize = 100
+
 type reqMsgCacheEntry struct {
 	hash string
 	sent time.Time
@@ -29,9 +32,8 @@ type Sender struct {
 	msgNum uint64 // 64bit values need to be defined on top of the struct to make atomic commands work on 32bit systems
 
 	// the last 100 notify messages, to find the matching item for result errors being returned
-	datagramNotifyCache map[model.MsgCounterType]model.DatagramType
-	datagramNotifyKeys  [100]model.MsgCounterType // ring of the cached keys, the oldest is replaced
-	datagramNotifyNext  int
+	// least recently used first
+	datagramNotifyCache []model.DatagramType
 
 	writeHandler shipapi.ShipConnectionDataWriterInterface
 
@@ -39,7 +41,7 @@ type Sender struct {
 
 	muxRequestSend sync.Mutex
 
-	muxNotifyCache sync.RWMutex
+	muxNotifyCache sync.Mutex
 	muxReadCache   sync.RWMutex
 }
 
@@ -47,22 +49,28 @@ var _ api.SenderInterface = (*Sender)(nil)
 
 func NewSender(writeI shipapi.ShipConnectionDataWriterInterface) api.SenderInterface {
 	return &Sender{
-		datagramNotifyCache: make(map[model.MsgCounterType]model.DatagramType),
-		writeHandler:        writeI,
-		reqMsgCache:         make(reqMsgCacheData),
+		writeHandler: writeI,
+		reqMsgCache:  make(reqMsgCacheData),
 	}
 }
 
 // return the datagram for a given msgCounter (only availabe for Notify messages!), error if not found
 func (c *Sender) DatagramForMsgCounter(msgCounter model.MsgCounterType) (model.DatagramType, error) {
-	c.muxNotifyCache.RLock()
-	defer c.muxNotifyCache.RUnlock()
+	c.muxNotifyCache.Lock()
+	defer c.muxNotifyCache.Unlock()
 
-	if datagram, ok := c.datagramNotifyCache[msgCounter]; ok {
-		return datagram, nil
+	index := slices.IndexFunc(c.datagramNotifyCache, func(d model.DatagramType) bool {
+		return *d.Header.MsgCounter == msgCounter
+	})
+	if index < 0 {
+		return model.DatagramType{}, errors.New("msgCounter not found")
 	}
 
-	return model.DatagramType{}, errors.New("msgCounter not found")
+	// a read keeps the entry from being evicted next
+	datagram := c.datagramNotifyCache[index]
+	c.datagramNotifyCache = append(slices.Delete(c.datagramNotifyCache, index, index+1), datagram)
+
+	return datagram, nil
 }
 
 func (c *Sender) sendSpineMessage(datagram model.DatagramType) error {
@@ -298,10 +306,10 @@ func (c *Sender) Notify(senderAddress, destinationAddress *model.FeatureAddressT
 	}
 
 	c.muxNotifyCache.Lock()
-	delete(c.datagramNotifyCache, c.datagramNotifyKeys[c.datagramNotifyNext])
-	c.datagramNotifyKeys[c.datagramNotifyNext] = *msgCounter
-	c.datagramNotifyNext = (c.datagramNotifyNext + 1) % len(c.datagramNotifyKeys)
-	c.datagramNotifyCache[*msgCounter] = datagram
+	if len(c.datagramNotifyCache) == datagramNotifyCacheSize {
+		c.datagramNotifyCache = c.datagramNotifyCache[1:]
+	}
+	c.datagramNotifyCache = append(c.datagramNotifyCache, datagram)
 	c.muxNotifyCache.Unlock()
 
 	return msgCounter, c.sendSpineMessage(datagram)
