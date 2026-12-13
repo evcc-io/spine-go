@@ -1451,3 +1451,51 @@ func (s *LocalFeatureTestSuite) Test_Write_Callback_Two_CleanCachesConcurrently(
 	}
 	<-done
 }
+
+func (s *LocalFeatureTestSuite) Test_Write_Callback_CleanCachesStopsTimeout() {
+	tempLSFWrite := s.localServerFeatureWrite
+	tempLSFWrite.SetWriteApprovalTimeout(time.Millisecond * 10)
+
+	// the write is never approved
+	cb := func(msg *api.Message) {}
+	tempLSFWrite.AddWriteApprovalCallback(cb)
+
+	newMsg := func() *api.Message {
+		return &api.Message{
+			RequestHeader: &model.HeaderType{
+				MsgCounter: util.Ptr(model.MsgCounterType(1)),
+			},
+			CmdClassifier: model.CmdClassifierTypeWrite,
+			FeatureRemote: s.remoteSubFeature,
+			DeviceRemote:  s.remoteSubFeature.Device(),
+			Cmd: model.CmdType{
+				LoadControlLimitListData: &model.LoadControlLimitListDataType{},
+			},
+		}
+	}
+	ski := s.remoteSubFeature.Device().Ski()
+
+	// a disconnected remote device must not get a timeout result
+	s.senderMock.EXPECT().ResultError(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
+
+	// disconnect before the timeout fires
+	assert.Nil(s.T(), tempLSFWrite.HandleMessage(newMsg()))
+	tempLSFWrite.CleanWriteApprovalCaches(ski)
+
+	// disconnect while the fired timeout waits for the lock
+	fl := tempLSFWrite.(*FeatureLocal)
+	fl.muxWriteReceived.Lock()
+	assert.Nil(s.T(), tempLSFWrite.HandleMessage(newMsg()))
+	// a timer of the same duration created afterwards fires after the write approval timer
+	fired := make(chan struct{})
+	time.AfterFunc(time.Millisecond*10, func() { close(fired) })
+	<-fired
+	// what CleanWriteApprovalCaches does, without giving up the lock to the timeout first
+	fl.muxResponseCB.Lock()
+	delete(fl.pendingWriteApprovals, ski)
+	fl.muxResponseCB.Unlock()
+	fl.muxWriteReceived.Unlock()
+
+	time.Sleep(time.Millisecond * 50)
+	s.senderMock.AssertNotCalled(s.T(), "ResultError", mock.Anything, mock.Anything, mock.Anything)
+}
