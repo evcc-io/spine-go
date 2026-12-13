@@ -14,13 +14,24 @@ import (
 	"github.com/evcc-io/spine-go/util"
 )
 
+// how long a response callback is kept for a request that is not answered
+//
+// This only bounds memory, it is not a response timeout: it has to exceed any
+// maxResponseDelay a remote feature announces, as the callback of a late response is lost.
+var responseCallbackTimeout = 10 * time.Minute
+
+type responseCallback struct {
+	function func(result api.ResponseMessage)
+	expiry   *time.Timer
+}
+
 type FeatureLocal struct {
 	*Feature
 
 	entity              api.EntityLocalInterface
 	functionDataMap     map[model.FunctionType]api.FunctionDataCmdInterface
 	muxResponseCB       sync.Mutex
-	responseMsgCallback map[model.MsgCounterType][]func(result api.ResponseMessage)
+	responseMsgCallback map[model.MsgCounterType][]*responseCallback
 	resultCallbacks     []func(result api.ResponseMessage)
 
 	writeTimeout           time.Duration
@@ -40,7 +51,7 @@ func NewFeatureLocal(id uint, entity api.EntityLocalInterface, ftype model.Featu
 			role),
 		entity:                entity,
 		functionDataMap:       make(map[model.FunctionType]api.FunctionDataCmdInterface),
-		responseMsgCallback:   make(map[model.MsgCounterType][]func(result api.ResponseMessage)),
+		responseMsgCallback:   make(map[model.MsgCounterType][]*responseCallback),
 		writeApprovalReceived: make(map[string]map[model.MsgCounterType]int),
 		pendingWriteApprovals: make(map[string]map[model.MsgCounterType]*time.Timer),
 		writeTimeout:          defaultMaxResponseDelay,
@@ -119,13 +130,28 @@ func (r *FeatureLocal) AddResponseCallback(msgCounterReference model.MsgCounterT
 
 	if _, ok := r.responseMsgCallback[msgCounterReference]; ok {
 		for _, cb := range r.responseMsgCallback[msgCounterReference] {
-			if reflect.ValueOf(cb).Pointer() == reflect.ValueOf(function).Pointer() {
+			if reflect.ValueOf(cb.function).Pointer() == reflect.ValueOf(function).Pointer() {
 				return errors.New("callback already set")
 			}
 		}
 	}
 
-	r.responseMsgCallback[msgCounterReference] = append(r.responseMsgCallback[msgCounterReference], function)
+	entry := &responseCallback{function: function}
+	// release the callback if the request is never answered
+	entry.expiry = time.AfterFunc(responseCallbackTimeout, func() {
+		r.muxResponseCB.Lock()
+		defer r.muxResponseCB.Unlock()
+
+		cbs := slices.DeleteFunc(r.responseMsgCallback[msgCounterReference], func(cb *responseCallback) bool {
+			return cb == entry
+		})
+		if len(cbs) == 0 {
+			delete(r.responseMsgCallback, msgCounterReference)
+		} else {
+			r.responseMsgCallback[msgCounterReference] = cbs
+		}
+	})
+	r.responseMsgCallback[msgCounterReference] = append(r.responseMsgCallback[msgCounterReference], entry)
 
 	return nil
 }
@@ -140,7 +166,8 @@ func (r *FeatureLocal) processResponseMsgCallbacks(msgCounterReference model.Msg
 	}
 
 	for _, cb := range cbs {
-		go cb(msg)
+		cb.expiry.Stop()
+		go cb.function(msg)
 	}
 
 	delete(r.responseMsgCallback, msgCounterReference)
