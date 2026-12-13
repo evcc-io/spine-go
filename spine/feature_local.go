@@ -195,19 +195,28 @@ func (r *FeatureLocal) addPendingApproval(msg *api.Message) {
 
 	ski := msg.DeviceRemote.Ski()
 
-	newTimer := time.AfterFunc(r.writeTimeout, func() {
+	// the timeout func reads newTimer under the lock
+	r.muxResponseCB.Lock()
+	var newTimer *time.Timer
+	newTimer = time.AfterFunc(r.writeTimeout, func() {
 		r.muxWriteReceived.Lock()
-		delete(r.writeApprovalReceived[ski], *msg.RequestHeader.MsgCounter)
 		r.muxResponseCB.Lock()
-		delete(r.pendingWriteApprovals[ski], *msg.RequestHeader.MsgCounter)
+		// no longer pending once the remote device disconnected, then there is nobody to answer
+		pending := r.pendingWriteApprovals[ski][*msg.RequestHeader.MsgCounter] == newTimer
+		if pending {
+			delete(r.writeApprovalReceived[ski], *msg.RequestHeader.MsgCounter)
+			delete(r.pendingWriteApprovals[ski], *msg.RequestHeader.MsgCounter)
+		}
 		r.muxResponseCB.Unlock()
 		r.muxWriteReceived.Unlock()
+		if !pending {
+			return
+		}
 
 		err := model.NewErrorTypeFromString("write not approved in time by application")
 		_ = msg.FeatureRemote.Device().Sender().ResultError(msg.RequestHeader, r.Address(), err)
 	})
 
-	r.muxResponseCB.Lock()
 	if _, ok := r.pendingWriteApprovals[ski]; !ok {
 		r.pendingWriteApprovals[ski] = make(map[model.MsgCounterType]*time.Timer)
 	}
@@ -279,6 +288,9 @@ func (r *FeatureLocal) CleanWriteApprovalCaches(ski string) {
 	r.muxResponseCB.Lock()
 	defer r.muxResponseCB.Unlock()
 
+	for _, timer := range r.pendingWriteApprovals[ski] {
+		timer.Stop()
+	}
 	delete(r.pendingWriteApprovals, ski)
 	delete(r.writeApprovalReceived, ski)
 }
