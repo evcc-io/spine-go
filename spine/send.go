@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -17,6 +18,8 @@ import (
 	"github.com/evcc-io/spine-go/model"
 	"github.com/evcc-io/spine-go/util"
 )
+
+const datagramNotifyCacheSize = 100
 
 type reqMsgCacheEntry struct {
 	hash string
@@ -30,8 +33,7 @@ type Sender struct {
 
 	// the last 100 notify messages, to find the matching item for result errors being returned
 	datagramNotifyCache map[model.MsgCounterType]model.DatagramType
-	datagramNotifyKeys  [100]model.MsgCounterType // ring of the cached keys, the oldest is replaced
-	datagramNotifyNext  int
+	datagramNotifyKeys  []model.MsgCounterType // the cached keys, least recently used first
 
 	writeHandler shipapi.ShipConnectionDataWriterInterface
 
@@ -39,7 +41,7 @@ type Sender struct {
 
 	muxRequestSend sync.Mutex
 
-	muxNotifyCache sync.RWMutex
+	muxNotifyCache sync.Mutex
 	muxReadCache   sync.RWMutex
 }
 
@@ -55,10 +57,12 @@ func NewSender(writeI shipapi.ShipConnectionDataWriterInterface) api.SenderInter
 
 // return the datagram for a given msgCounter (only availabe for Notify messages!), error if not found
 func (c *Sender) DatagramForMsgCounter(msgCounter model.MsgCounterType) (model.DatagramType, error) {
-	c.muxNotifyCache.RLock()
-	defer c.muxNotifyCache.RUnlock()
+	c.muxNotifyCache.Lock()
+	defer c.muxNotifyCache.Unlock()
 
 	if datagram, ok := c.datagramNotifyCache[msgCounter]; ok {
+		// a read keeps the entry from being evicted next
+		c.datagramNotifyKeys = append(slices.DeleteFunc(c.datagramNotifyKeys, func(k model.MsgCounterType) bool { return k == msgCounter }), msgCounter)
 		return datagram, nil
 	}
 
@@ -298,9 +302,11 @@ func (c *Sender) Notify(senderAddress, destinationAddress *model.FeatureAddressT
 	}
 
 	c.muxNotifyCache.Lock()
-	delete(c.datagramNotifyCache, c.datagramNotifyKeys[c.datagramNotifyNext])
-	c.datagramNotifyKeys[c.datagramNotifyNext] = *msgCounter
-	c.datagramNotifyNext = (c.datagramNotifyNext + 1) % len(c.datagramNotifyKeys)
+	if len(c.datagramNotifyKeys) == datagramNotifyCacheSize {
+		delete(c.datagramNotifyCache, c.datagramNotifyKeys[0])
+		c.datagramNotifyKeys = c.datagramNotifyKeys[1:]
+	}
+	c.datagramNotifyKeys = append(c.datagramNotifyKeys, *msgCounter)
 	c.datagramNotifyCache[*msgCounter] = datagram
 	c.muxNotifyCache.Unlock()
 

@@ -432,7 +432,7 @@ func TestSender_MsgCounter_OverflowSimulation(t *testing.T) {
 	assert.Equal(t, model.MsgCounterType(1), *counter3)
 }
 
-func TestSender_Notify_CacheKeepsLast100(t *testing.T) {
+func TestSender_Notify_CacheEvictsLeastRecentlyUsed(t *testing.T) {
 	sut := NewSender(&WriteMessageHandler{})
 
 	senderAddress := featureAddressType(1, NewEntityAddressType("Sender", []uint{1}))
@@ -445,8 +445,17 @@ func TestSender_Notify_CacheKeepsLast100(t *testing.T) {
 
 	_, err := sut.DatagramForMsgCounter(1)
 	assert.Error(t, err)
-	_, err = sut.DatagramForMsgCounter(2)
-	assert.NoError(t, err)
 	_, err = sut.DatagramForMsgCounter(101)
 	assert.NoError(t, err)
+
+	// a read entry is not the next one to be evicted
+	_, err = sut.DatagramForMsgCounter(2)
+	assert.NoError(t, err)
+	_, err = sut.Notify(senderAddress, destinationAddress, model.CmdType{})
+	assert.NoError(t, err)
+
+	_, err = sut.DatagramForMsgCounter(2)
+	assert.NoError(t, err)
+	_, err = sut.DatagramForMsgCounter(3)
+	assert.Error(t, err)
 }
