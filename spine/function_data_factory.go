@@ -7,317 +7,177 @@ import (
 	"github.com/evcc-io/spine-go/model"
 )
 
-func CreateFunctionData[F any](featureType model.FeatureTypeType) []F {
-	// Some devices use generic for everything (e.g. Vaillant Arotherm heatpump)
-	// or for some things like the SMA HM 2.0 or Elli Wallbox, which uses Generic feature
-	// for Heartbeats, even though that should go into FeatureTypeTypeDeviceDiagnosis
-	// Hence we add everything to the Generic feature, as we don't know what might be needed
-
-	var result []F
-
-	if featureType == model.FeatureTypeTypeNodeManagement {
-		result = []F{
-			createFunctionData[model.NodeManagementBindingDataType, F](model.FunctionTypeNodeManagementBindingData),
-			createFunctionData[model.NodeManagementDestinationListDataType, F](model.FunctionTypeNodeManagementDestinationListData),
-			createFunctionData[model.NodeManagementDetailedDiscoveryDataType, F](model.FunctionTypeNodeManagementDetailedDiscoveryData),
-			createFunctionData[model.NodeManagementUseCaseDataType, F](model.FunctionTypeNodeManagementUseCaseData),
-			createFunctionData[model.NodeManagementSubscriptionDataType, F](model.FunctionTypeNodeManagementSubscriptionData),
-		}
-
-		return result
-	}
-
-	if featureType == model.FeatureTypeTypeActuatorLevel || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.ActuatorLevelDataType, F](model.FunctionTypeActuatorLevelData),
-			createFunctionData[model.ActuatorLevelDescriptionDataType, F](model.FunctionTypeActuatorLevelDescriptionData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeActuatorSwitch || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.ActuatorSwitchDataType, F](model.FunctionTypeActuatorSwitchData),
-			createFunctionData[model.ActuatorSwitchDescriptionDataType, F](model.FunctionTypeActuatorSwitchDescriptionData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeAlarm || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.AlarmListDataType, F](model.FunctionTypeAlarmListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeBill || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.BillDescriptionListDataType, F](model.FunctionTypeBillDescriptionListData),
-			createFunctionData[model.BillConstraintsListDataType, F](model.FunctionTypeBillConstraintsListData),
-			createFunctionData[model.BillListDataType, F](model.FunctionTypeBillListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeDataTunneling || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.DataTunnelingCallType, F](model.FunctionTypeDataTunnelingCall),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeDeviceClassification || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.DeviceClassificationManufacturerDataType, F](model.FunctionTypeDeviceClassificationManufacturerData),
-			createFunctionData[model.DeviceClassificationUserDataType, F](model.FunctionTypeDeviceClassificationUserData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeDeviceConfiguration || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.DeviceConfigurationKeyValueConstraintsListDataType, F](model.FunctionTypeDeviceConfigurationKeyValueConstraintsListData),
-			createFunctionData[model.DeviceConfigurationKeyValueDescriptionListDataType, F](model.FunctionTypeDeviceConfigurationKeyValueDescriptionListData),
-			createFunctionData[model.DeviceConfigurationKeyValueListDataType, F](model.FunctionTypeDeviceConfigurationKeyValueListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeDeviceDiagnosis || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.DeviceDiagnosisStateDataType, F](model.FunctionTypeDeviceDiagnosisStateData),
-			createFunctionData[model.DeviceDiagnosisHeartbeatDataType, F](model.FunctionTypeDeviceDiagnosisHeartbeatData),
-			createFunctionData[model.DeviceDiagnosisServiceDataType, F](model.FunctionTypeDeviceDiagnosisServiceData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeDirectControl || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.DirectControlActivityListDataType, F](model.FunctionTypeDirectControlActivityListData),
-			createFunctionData[model.DirectControlDescriptionDataType, F](model.FunctionTypeDirectControlDescriptionData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeElectricalConnection || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.ElectricalConnectionDescriptionListDataType, F](model.FunctionTypeElectricalConnectionDescriptionListData),
-			createFunctionData[model.ElectricalConnectionParameterDescriptionListDataType, F](model.FunctionTypeElectricalConnectionParameterDescriptionListData),
-			createFunctionData[model.ElectricalConnectionPermittedValueSetListDataType, F](model.FunctionTypeElectricalConnectionPermittedValueSetListData),
-			createFunctionData[model.ElectricalConnectionStateListDataType, F](model.FunctionTypeElectricalConnectionStateListData),
-			createFunctionData[model.ElectricalConnectionCharacteristicDataType, F](model.FunctionTypeElectricalConnectionCharacteristicData),
-			createFunctionData[model.ElectricalConnectionCharacteristicListDataType, F](model.FunctionTypeElectricalConnectionCharacteristicListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeHvac || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.HvacOperationModeDescriptionListDataType, F](model.FunctionTypeHvacOperationModeDescriptionListData),
-			createFunctionData[model.HvacOverrunDescriptionListDataType, F](model.FunctionTypeHvacOverrunDescriptionListData),
-			createFunctionData[model.HvacOverrunListDataType, F](model.FunctionTypeHvacOverrunListData),
-			createFunctionData[model.HvacSystemFunctionDescriptionListDataType, F](model.FunctionTypeHvacSystemFunctionDescriptionListData),
-			createFunctionData[model.HvacSystemFunctionListDataType, F](model.FunctionTypeHvacSystemFunctionListData),
-			createFunctionData[model.HvacSystemFunctionOperationModeRelationListDataType, F](model.FunctionTypeHvacSystemFunctionOperationModeRelationListData),
-			createFunctionData[model.HvacSystemFunctionPowerSequenceRelationListDataType, F](model.FunctionTypeHvacSystemFunctionPowerSequenceRelationListData),
-			createFunctionData[model.HvacSystemFunctionSetpointRelationListDataType, F](model.FunctionTypeHvacSystemFunctionSetPointRelationListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeIdentification || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.IdentificationListDataType, F](model.FunctionTypeIdentificationListData),
-			createFunctionData[model.SessionIdentificationListDataType, F](model.FunctionTypeSessionIdentificationListData),
-			createFunctionData[model.SessionMeasurementRelationListDataType, F](model.FunctionTypeSessionMeasurementRelationListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeIncentiveTable || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.IncentiveTableDescriptionDataType, F](model.FunctionTypeIncentiveTableDescriptionData),
-			createFunctionData[model.IncentiveTableConstraintsDataType, F](model.FunctionTypeIncentiveTableConstraintsData),
-			createFunctionData[model.IncentiveTableDataType, F](model.FunctionTypeIncentiveTableData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeLoadControl || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.LoadControlEventListDataType, F](model.FunctionTypeLoadControlEventListData),
-			createFunctionData[model.LoadControlLimitConstraintsListDataType, F](model.FunctionTypeLoadControlLimitConstraintsListData),
-			createFunctionData[model.LoadControlLimitDescriptionListDataType, F](model.FunctionTypeLoadControlLimitDescriptionListData),
-			createFunctionData[model.LoadControlLimitListDataType, F](model.FunctionTypeLoadControlLimitListData),
-			createFunctionData[model.LoadControlNodeDataType, F](model.FunctionTypeLoadControlNodeData),
-			createFunctionData[model.LoadControlStateListDataType, F](model.FunctionTypeLoadControlStateListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeMeasurement || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.MeasurementListDataType, F](model.FunctionTypeMeasurementListData),
-			createFunctionData[model.MeasurementDescriptionListDataType, F](model.FunctionTypeMeasurementDescriptionListData),
-			createFunctionData[model.MeasurementConstraintsListDataType, F](model.FunctionTypeMeasurementConstraintsListData),
-			createFunctionData[model.MeasurementThresholdRelationListDataType, F](model.FunctionTypeMeasurementThresholdRelationListData),
-			createFunctionData[model.MeasurementSeriesListDataType, F](model.FunctionTypeMeasurementSeriesListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeMessaging || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.MessagingListDataType, F](model.FunctionTypeMessagingListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeNetworkManagement || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.NetworkManagementAbortCallType, F](model.FunctionTypeNetworkManagementAbortCall),
-			createFunctionData[model.NetworkManagementAddNodeCallType, F](model.FunctionTypeNetworkManagementAddNodeCall),
-			createFunctionData[model.NetworkManagementDeviceDescriptionListDataType, F](model.FunctionTypeNetworkManagementDeviceDescriptionListData),
-			createFunctionData[model.NetworkManagementDiscoverCallType, F](model.FunctionTypeNetworkManagementDiscoverCall),
-			createFunctionData[model.NetworkManagementEntityDescriptionListDataType, F](model.FunctionTypeNetworkManagementEntityDescriptionListData),
-			createFunctionData[model.NetworkManagementFeatureDescriptionListDataType, F](model.FunctionTypeNetworkManagementFeatureDescriptionListData),
-			createFunctionData[model.NetworkManagementJoiningModeDataType, F](model.FunctionTypeNetworkManagementJoiningModeData),
-			createFunctionData[model.NetworkManagementModifyNodeCallType, F](model.FunctionTypeNetworkManagementModifyNodeCall),
-			createFunctionData[model.NetworkManagementProcessStateDataType, F](model.FunctionTypeNetworkManagementProcessStateData),
-			createFunctionData[model.NetworkManagementRemoveNodeCallType, F](model.FunctionTypeNetworkManagementRemoveNodeCall),
-			createFunctionData[model.NetworkManagementReportCandidateDataType, F](model.FunctionTypeNetworkManagementReportCandidateData),
-			createFunctionData[model.NetworkManagementScanNetworkCallType, F](model.FunctionTypeNetworkManagementScanNetworkCall),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeOperatingConstraints || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.OperatingConstraintsDurationListDataType, F](model.FunctionTypeOperatingConstraintsDurationListData),
-			createFunctionData[model.OperatingConstraintsInterruptListDataType, F](model.FunctionTypeOperatingConstraintsInterruptListData),
-			createFunctionData[model.OperatingConstraintsPowerDescriptionListDataType, F](model.FunctionTypeOperatingConstraintsPowerDescriptionListData),
-			createFunctionData[model.OperatingConstraintsPowerLevelListDataType, F](model.FunctionTypeOperatingConstraintsPowerLevelListData),
-			createFunctionData[model.OperatingConstraintsPowerRangeListDataType, F](model.FunctionTypeOperatingConstraintsPowerRangeListData),
-			createFunctionData[model.OperatingConstraintsResumeImplicationListDataType, F](model.FunctionTypeOperatingConstraintsResumeImplicationListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypePowerSequences || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.PowerSequenceAlternativesRelationListDataType, F](model.FunctionTypePowerSequenceAlternativesRelationListData),
-			createFunctionData[model.PowerSequenceDescriptionListDataType, F](model.FunctionTypePowerSequenceDescriptionListData),
-			createFunctionData[model.PowerSequenceNodeScheduleInformationDataType, F](model.FunctionTypePowerSequenceNodeScheduleInformationData),
-			createFunctionData[model.PowerSequencePriceCalculationRequestCallType, F](model.FunctionTypePowerSequencePriceCalculationRequestCall),
-			createFunctionData[model.PowerSequencePriceListDataType, F](model.FunctionTypePowerSequencePriceListData),
-			createFunctionData[model.PowerSequenceScheduleConfigurationRequestCallType, F](model.FunctionTypePowerSequenceScheduleConfigurationRequestCall),
-			createFunctionData[model.PowerSequenceScheduleConstraintsListDataType, F](model.FunctionTypePowerSequenceScheduleConstraintsListData),
-			createFunctionData[model.PowerSequenceScheduleListDataType, F](model.FunctionTypePowerSequenceScheduleListData),
-			createFunctionData[model.PowerSequenceSchedulePreferenceListDataType, F](model.FunctionTypePowerSequenceSchedulePreferenceListData),
-			createFunctionData[model.PowerSequenceStateListDataType, F](model.FunctionTypePowerSequenceStateListData),
-			createFunctionData[model.PowerTimeSlotScheduleConstraintsListDataType, F](model.FunctionTypePowerTimeSlotScheduleConstraintsListData),
-			createFunctionData[model.PowerTimeSlotScheduleListDataType, F](model.FunctionTypePowerTimeSlotScheduleListData),
-			createFunctionData[model.PowerTimeSlotValueListDataType, F](model.FunctionTypePowerTimeSlotValueListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeSensing || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.SensingDescriptionDataType, F](model.FunctionTypeSensingDescriptionData),
-			createFunctionData[model.SensingListDataType, F](model.FunctionTypeSensingListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeSetpoint || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.SetpointConstraintsListDataType, F](model.FunctionTypeSetpointConstraintsListData),
-			createFunctionData[model.SetpointDescriptionListDataType, F](model.FunctionTypeSetpointDescriptionListData),
-			createFunctionData[model.SetpointListDataType, F](model.FunctionTypeSetpointListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeSmartEnergyManagementPs || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.SmartEnergyManagementPsConfigurationRequestCallType, F](model.FunctionTypeSmartEnergyManagementPsConfigurationRequestCall),
-			createFunctionData[model.SmartEnergyManagementPsDataType, F](model.FunctionTypeSmartEnergyManagementPsData),
-			createFunctionData[model.SmartEnergyManagementPsPriceCalculationRequestCallType, F](model.FunctionTypeSmartEnergyManagementPsPriceCalculationRequestCall),
-			createFunctionData[model.SmartEnergyManagementPsPriceDataType, F](model.FunctionTypeSmartEnergyManagementPsPriceData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeStateInformation || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.StateInformationListDataType, F](model.FunctionTypeStateInformationListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeSupplyCondition || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.SupplyConditionDescriptionListDataType, F](model.FunctionTypeSupplyConditionDescriptionListData),
-			createFunctionData[model.SupplyConditionListDataType, F](model.FunctionTypeSupplyConditionListData),
-			createFunctionData[model.SupplyConditionThresholdRelationListDataType, F](model.FunctionTypeSupplyConditionThresholdRelationListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeTariffInformation || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.IncentiveDescriptionListDataType, F](model.FunctionTypeIncentiveDescriptionListData),
-			createFunctionData[model.IncentiveListDataType, F](model.FunctionTypeIncentiveListData),
-			createFunctionData[model.TariffBoundaryRelationListDataType, F](model.FunctionTypeTariffBoundaryRelationListData),
-			createFunctionData[model.TariffDescriptionListDataType, F](model.FunctionTypeTariffDescriptionListData),
-			createFunctionData[model.TariffListDataType, F](model.FunctionTypeTariffListData),
-			createFunctionData[model.TariffOverallConstraintsDataType, F](model.FunctionTypeTariffOverallConstraintsData),
-			createFunctionData[model.TariffTierRelationListDataType, F](model.FunctionTypeTariffTierRelationListData),
-			createFunctionData[model.TierBoundaryDescriptionListDataType, F](model.FunctionTypeTierBoundaryDescriptionListData),
-			createFunctionData[model.TierBoundaryListDataType, F](model.FunctionTypeTierBoundaryListData),
-			createFunctionData[model.TierDescriptionListDataType, F](model.FunctionTypeTierDescriptionListData),
-			createFunctionData[model.TierIncentiveRelationListDataType, F](model.FunctionTypeTierIncentiveRelationListData),
-			createFunctionData[model.TierListDataType, F](model.FunctionTypeTierListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeTaskManagement || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.TaskManagementJobDescriptionListDataType, F](model.FunctionTypeTaskManagementJobDescriptionListData),
-			createFunctionData[model.TaskManagementJobListDataType, F](model.FunctionTypeTaskManagementJobListData),
-			createFunctionData[model.TaskManagementJobRelationListDataType, F](model.FunctionTypeTaskManagementJobRelationListData),
-			createFunctionData[model.TaskManagementOverviewDataType, F](model.FunctionTypeTaskManagementOverviewData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeThreshold || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.ThresholdConstraintsListDataType, F](model.FunctionTypeThresholdConstraintsListData),
-			createFunctionData[model.ThresholdDescriptionListDataType, F](model.FunctionTypeThresholdDescriptionListData),
-			createFunctionData[model.ThresholdListDataType, F](model.FunctionTypeThresholdListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeTimeInformation || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.TimeDistributorDataType, F](model.FunctionTypeTimeDistributorData),
-			createFunctionData[model.TimeDistributorEnquiryCallType, F](model.FunctionTypeTimeDistributorEnquiryCall),
-			createFunctionData[model.TimeInformationDataType, F](model.FunctionTypeTimeInformationData),
-			createFunctionData[model.TimePrecisionDataType, F](model.FunctionTypeTimePrecisionData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeTimeSeries || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.TimeSeriesDescriptionListDataType, F](model.FunctionTypeTimeSeriesDescriptionListData),
-			createFunctionData[model.TimeSeriesConstraintsListDataType, F](model.FunctionTypeTimeSeriesConstraintsListData),
-			createFunctionData[model.TimeSeriesListDataType, F](model.FunctionTypeTimeSeriesListData),
-		}...)
-	}
-
-	if featureType == model.FeatureTypeTypeTimeTable || featureType == model.FeatureTypeTypeGeneric {
-		result = append(result, []F{
-			createFunctionData[model.TimeTableConstraintsListDataType, F](model.FunctionTypeTimeTableConstraintsListData),
-			createFunctionData[model.TimeTableDescriptionListDataType, F](model.FunctionTypeTimeTableDescriptionListData),
-			createFunctionData[model.TimeTableListDataType, F](model.FunctionTypeTimeTableListData),
-		}...)
-	}
-
-	if len(result) == 0 {
-		// Unknown featureType from a future SPINE version — store with no function data.
-		// Per forward-compatibility rules the DUT MUST NOT reject or crash (TC_SPINE_RTS_002).
-		return result // empty slice; caller must tolerate nil/empty function data
-	}
-
-	return result
+// functionDataType creates the function data of one function of a feature type
+type functionDataType struct {
+	feature model.FeatureTypeType
+	data    func() api.FunctionDataInterface
+	cmd     func() api.FunctionDataCmdInterface
 }
 
-func createFunctionData[T any, F any](functionType model.FunctionType) F {
-	x := any(new(F))
-	switch x.(type) {
-	case *api.FunctionDataCmdInterface:
-		return any(NewFunctionDataCmd[T](functionType)).(F)
-	case *api.FunctionDataInterface:
-		return any(NewFunctionData[T](functionType)).(F)
-	default:
-		panic(fmt.Errorf("only FunctionData and FunctionDataCmd are supported"))
+func functionDataFor[T any](feature model.FeatureTypeType, function model.FunctionType) functionDataType {
+	return functionDataType{
+		feature: feature,
+		data:    func() api.FunctionDataInterface { return NewFunctionData[T](function) },
+		cmd:     func() api.FunctionDataCmdInterface { return NewFunctionDataCmd[T](function) },
 	}
+}
+
+var functionDataTypes = []functionDataType{
+	functionDataFor[model.NodeManagementBindingDataType](model.FeatureTypeTypeNodeManagement, model.FunctionTypeNodeManagementBindingData),
+	functionDataFor[model.NodeManagementDestinationListDataType](model.FeatureTypeTypeNodeManagement, model.FunctionTypeNodeManagementDestinationListData),
+	functionDataFor[model.NodeManagementDetailedDiscoveryDataType](model.FeatureTypeTypeNodeManagement, model.FunctionTypeNodeManagementDetailedDiscoveryData),
+	functionDataFor[model.NodeManagementUseCaseDataType](model.FeatureTypeTypeNodeManagement, model.FunctionTypeNodeManagementUseCaseData),
+	functionDataFor[model.NodeManagementSubscriptionDataType](model.FeatureTypeTypeNodeManagement, model.FunctionTypeNodeManagementSubscriptionData),
+	functionDataFor[model.ActuatorLevelDataType](model.FeatureTypeTypeActuatorLevel, model.FunctionTypeActuatorLevelData),
+	functionDataFor[model.ActuatorLevelDescriptionDataType](model.FeatureTypeTypeActuatorLevel, model.FunctionTypeActuatorLevelDescriptionData),
+	functionDataFor[model.ActuatorSwitchDataType](model.FeatureTypeTypeActuatorSwitch, model.FunctionTypeActuatorSwitchData),
+	functionDataFor[model.ActuatorSwitchDescriptionDataType](model.FeatureTypeTypeActuatorSwitch, model.FunctionTypeActuatorSwitchDescriptionData),
+	functionDataFor[model.AlarmListDataType](model.FeatureTypeTypeAlarm, model.FunctionTypeAlarmListData),
+	functionDataFor[model.BillDescriptionListDataType](model.FeatureTypeTypeBill, model.FunctionTypeBillDescriptionListData),
+	functionDataFor[model.BillConstraintsListDataType](model.FeatureTypeTypeBill, model.FunctionTypeBillConstraintsListData),
+	functionDataFor[model.BillListDataType](model.FeatureTypeTypeBill, model.FunctionTypeBillListData),
+	functionDataFor[model.DataTunnelingCallType](model.FeatureTypeTypeDataTunneling, model.FunctionTypeDataTunnelingCall),
+	functionDataFor[model.DeviceClassificationManufacturerDataType](model.FeatureTypeTypeDeviceClassification, model.FunctionTypeDeviceClassificationManufacturerData),
+	functionDataFor[model.DeviceClassificationUserDataType](model.FeatureTypeTypeDeviceClassification, model.FunctionTypeDeviceClassificationUserData),
+	functionDataFor[model.DeviceConfigurationKeyValueConstraintsListDataType](model.FeatureTypeTypeDeviceConfiguration, model.FunctionTypeDeviceConfigurationKeyValueConstraintsListData),
+	functionDataFor[model.DeviceConfigurationKeyValueDescriptionListDataType](model.FeatureTypeTypeDeviceConfiguration, model.FunctionTypeDeviceConfigurationKeyValueDescriptionListData),
+	functionDataFor[model.DeviceConfigurationKeyValueListDataType](model.FeatureTypeTypeDeviceConfiguration, model.FunctionTypeDeviceConfigurationKeyValueListData),
+	functionDataFor[model.DeviceDiagnosisStateDataType](model.FeatureTypeTypeDeviceDiagnosis, model.FunctionTypeDeviceDiagnosisStateData),
+	functionDataFor[model.DeviceDiagnosisHeartbeatDataType](model.FeatureTypeTypeDeviceDiagnosis, model.FunctionTypeDeviceDiagnosisHeartbeatData),
+	functionDataFor[model.DeviceDiagnosisServiceDataType](model.FeatureTypeTypeDeviceDiagnosis, model.FunctionTypeDeviceDiagnosisServiceData),
+	functionDataFor[model.DirectControlActivityListDataType](model.FeatureTypeTypeDirectControl, model.FunctionTypeDirectControlActivityListData),
+	functionDataFor[model.DirectControlDescriptionDataType](model.FeatureTypeTypeDirectControl, model.FunctionTypeDirectControlDescriptionData),
+	functionDataFor[model.ElectricalConnectionDescriptionListDataType](model.FeatureTypeTypeElectricalConnection, model.FunctionTypeElectricalConnectionDescriptionListData),
+	functionDataFor[model.ElectricalConnectionParameterDescriptionListDataType](model.FeatureTypeTypeElectricalConnection, model.FunctionTypeElectricalConnectionParameterDescriptionListData),
+	functionDataFor[model.ElectricalConnectionPermittedValueSetListDataType](model.FeatureTypeTypeElectricalConnection, model.FunctionTypeElectricalConnectionPermittedValueSetListData),
+	functionDataFor[model.ElectricalConnectionStateListDataType](model.FeatureTypeTypeElectricalConnection, model.FunctionTypeElectricalConnectionStateListData),
+	functionDataFor[model.ElectricalConnectionCharacteristicDataType](model.FeatureTypeTypeElectricalConnection, model.FunctionTypeElectricalConnectionCharacteristicData),
+	functionDataFor[model.ElectricalConnectionCharacteristicListDataType](model.FeatureTypeTypeElectricalConnection, model.FunctionTypeElectricalConnectionCharacteristicListData),
+	functionDataFor[model.HvacOperationModeDescriptionListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacOperationModeDescriptionListData),
+	functionDataFor[model.HvacOverrunDescriptionListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacOverrunDescriptionListData),
+	functionDataFor[model.HvacOverrunListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacOverrunListData),
+	functionDataFor[model.HvacSystemFunctionDescriptionListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacSystemFunctionDescriptionListData),
+	functionDataFor[model.HvacSystemFunctionListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacSystemFunctionListData),
+	functionDataFor[model.HvacSystemFunctionOperationModeRelationListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacSystemFunctionOperationModeRelationListData),
+	functionDataFor[model.HvacSystemFunctionPowerSequenceRelationListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacSystemFunctionPowerSequenceRelationListData),
+	functionDataFor[model.HvacSystemFunctionSetpointRelationListDataType](model.FeatureTypeTypeHvac, model.FunctionTypeHvacSystemFunctionSetPointRelationListData),
+	functionDataFor[model.IdentificationListDataType](model.FeatureTypeTypeIdentification, model.FunctionTypeIdentificationListData),
+	functionDataFor[model.SessionIdentificationListDataType](model.FeatureTypeTypeIdentification, model.FunctionTypeSessionIdentificationListData),
+	functionDataFor[model.SessionMeasurementRelationListDataType](model.FeatureTypeTypeIdentification, model.FunctionTypeSessionMeasurementRelationListData),
+	functionDataFor[model.IncentiveTableDescriptionDataType](model.FeatureTypeTypeIncentiveTable, model.FunctionTypeIncentiveTableDescriptionData),
+	functionDataFor[model.IncentiveTableConstraintsDataType](model.FeatureTypeTypeIncentiveTable, model.FunctionTypeIncentiveTableConstraintsData),
+	functionDataFor[model.IncentiveTableDataType](model.FeatureTypeTypeIncentiveTable, model.FunctionTypeIncentiveTableData),
+	functionDataFor[model.LoadControlEventListDataType](model.FeatureTypeTypeLoadControl, model.FunctionTypeLoadControlEventListData),
+	functionDataFor[model.LoadControlLimitConstraintsListDataType](model.FeatureTypeTypeLoadControl, model.FunctionTypeLoadControlLimitConstraintsListData),
+	functionDataFor[model.LoadControlLimitDescriptionListDataType](model.FeatureTypeTypeLoadControl, model.FunctionTypeLoadControlLimitDescriptionListData),
+	functionDataFor[model.LoadControlLimitListDataType](model.FeatureTypeTypeLoadControl, model.FunctionTypeLoadControlLimitListData),
+	functionDataFor[model.LoadControlNodeDataType](model.FeatureTypeTypeLoadControl, model.FunctionTypeLoadControlNodeData),
+	functionDataFor[model.LoadControlStateListDataType](model.FeatureTypeTypeLoadControl, model.FunctionTypeLoadControlStateListData),
+	functionDataFor[model.MeasurementListDataType](model.FeatureTypeTypeMeasurement, model.FunctionTypeMeasurementListData),
+	functionDataFor[model.MeasurementDescriptionListDataType](model.FeatureTypeTypeMeasurement, model.FunctionTypeMeasurementDescriptionListData),
+	functionDataFor[model.MeasurementConstraintsListDataType](model.FeatureTypeTypeMeasurement, model.FunctionTypeMeasurementConstraintsListData),
+	functionDataFor[model.MeasurementThresholdRelationListDataType](model.FeatureTypeTypeMeasurement, model.FunctionTypeMeasurementThresholdRelationListData),
+	functionDataFor[model.MeasurementSeriesListDataType](model.FeatureTypeTypeMeasurement, model.FunctionTypeMeasurementSeriesListData),
+	functionDataFor[model.MessagingListDataType](model.FeatureTypeTypeMessaging, model.FunctionTypeMessagingListData),
+	functionDataFor[model.NetworkManagementAbortCallType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementAbortCall),
+	functionDataFor[model.NetworkManagementAddNodeCallType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementAddNodeCall),
+	functionDataFor[model.NetworkManagementDeviceDescriptionListDataType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementDeviceDescriptionListData),
+	functionDataFor[model.NetworkManagementDiscoverCallType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementDiscoverCall),
+	functionDataFor[model.NetworkManagementEntityDescriptionListDataType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementEntityDescriptionListData),
+	functionDataFor[model.NetworkManagementFeatureDescriptionListDataType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementFeatureDescriptionListData),
+	functionDataFor[model.NetworkManagementJoiningModeDataType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementJoiningModeData),
+	functionDataFor[model.NetworkManagementModifyNodeCallType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementModifyNodeCall),
+	functionDataFor[model.NetworkManagementProcessStateDataType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementProcessStateData),
+	functionDataFor[model.NetworkManagementRemoveNodeCallType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementRemoveNodeCall),
+	functionDataFor[model.NetworkManagementReportCandidateDataType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementReportCandidateData),
+	functionDataFor[model.NetworkManagementScanNetworkCallType](model.FeatureTypeTypeNetworkManagement, model.FunctionTypeNetworkManagementScanNetworkCall),
+	functionDataFor[model.OperatingConstraintsDurationListDataType](model.FeatureTypeTypeOperatingConstraints, model.FunctionTypeOperatingConstraintsDurationListData),
+	functionDataFor[model.OperatingConstraintsInterruptListDataType](model.FeatureTypeTypeOperatingConstraints, model.FunctionTypeOperatingConstraintsInterruptListData),
+	functionDataFor[model.OperatingConstraintsPowerDescriptionListDataType](model.FeatureTypeTypeOperatingConstraints, model.FunctionTypeOperatingConstraintsPowerDescriptionListData),
+	functionDataFor[model.OperatingConstraintsPowerLevelListDataType](model.FeatureTypeTypeOperatingConstraints, model.FunctionTypeOperatingConstraintsPowerLevelListData),
+	functionDataFor[model.OperatingConstraintsPowerRangeListDataType](model.FeatureTypeTypeOperatingConstraints, model.FunctionTypeOperatingConstraintsPowerRangeListData),
+	functionDataFor[model.OperatingConstraintsResumeImplicationListDataType](model.FeatureTypeTypeOperatingConstraints, model.FunctionTypeOperatingConstraintsResumeImplicationListData),
+	functionDataFor[model.PowerSequenceAlternativesRelationListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceAlternativesRelationListData),
+	functionDataFor[model.PowerSequenceDescriptionListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceDescriptionListData),
+	functionDataFor[model.PowerSequenceNodeScheduleInformationDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceNodeScheduleInformationData),
+	functionDataFor[model.PowerSequencePriceCalculationRequestCallType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequencePriceCalculationRequestCall),
+	functionDataFor[model.PowerSequencePriceListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequencePriceListData),
+	functionDataFor[model.PowerSequenceScheduleConfigurationRequestCallType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceScheduleConfigurationRequestCall),
+	functionDataFor[model.PowerSequenceScheduleConstraintsListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceScheduleConstraintsListData),
+	functionDataFor[model.PowerSequenceScheduleListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceScheduleListData),
+	functionDataFor[model.PowerSequenceSchedulePreferenceListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceSchedulePreferenceListData),
+	functionDataFor[model.PowerSequenceStateListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerSequenceStateListData),
+	functionDataFor[model.PowerTimeSlotScheduleConstraintsListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerTimeSlotScheduleConstraintsListData),
+	functionDataFor[model.PowerTimeSlotScheduleListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerTimeSlotScheduleListData),
+	functionDataFor[model.PowerTimeSlotValueListDataType](model.FeatureTypeTypePowerSequences, model.FunctionTypePowerTimeSlotValueListData),
+	functionDataFor[model.SensingDescriptionDataType](model.FeatureTypeTypeSensing, model.FunctionTypeSensingDescriptionData),
+	functionDataFor[model.SensingListDataType](model.FeatureTypeTypeSensing, model.FunctionTypeSensingListData),
+	functionDataFor[model.SetpointConstraintsListDataType](model.FeatureTypeTypeSetpoint, model.FunctionTypeSetpointConstraintsListData),
+	functionDataFor[model.SetpointDescriptionListDataType](model.FeatureTypeTypeSetpoint, model.FunctionTypeSetpointDescriptionListData),
+	functionDataFor[model.SetpointListDataType](model.FeatureTypeTypeSetpoint, model.FunctionTypeSetpointListData),
+	functionDataFor[model.SmartEnergyManagementPsConfigurationRequestCallType](model.FeatureTypeTypeSmartEnergyManagementPs, model.FunctionTypeSmartEnergyManagementPsConfigurationRequestCall),
+	functionDataFor[model.SmartEnergyManagementPsDataType](model.FeatureTypeTypeSmartEnergyManagementPs, model.FunctionTypeSmartEnergyManagementPsData),
+	functionDataFor[model.SmartEnergyManagementPsPriceCalculationRequestCallType](model.FeatureTypeTypeSmartEnergyManagementPs, model.FunctionTypeSmartEnergyManagementPsPriceCalculationRequestCall),
+	functionDataFor[model.SmartEnergyManagementPsPriceDataType](model.FeatureTypeTypeSmartEnergyManagementPs, model.FunctionTypeSmartEnergyManagementPsPriceData),
+	functionDataFor[model.StateInformationListDataType](model.FeatureTypeTypeStateInformation, model.FunctionTypeStateInformationListData),
+	functionDataFor[model.SupplyConditionDescriptionListDataType](model.FeatureTypeTypeSupplyCondition, model.FunctionTypeSupplyConditionDescriptionListData),
+	functionDataFor[model.SupplyConditionListDataType](model.FeatureTypeTypeSupplyCondition, model.FunctionTypeSupplyConditionListData),
+	functionDataFor[model.SupplyConditionThresholdRelationListDataType](model.FeatureTypeTypeSupplyCondition, model.FunctionTypeSupplyConditionThresholdRelationListData),
+	functionDataFor[model.IncentiveDescriptionListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeIncentiveDescriptionListData),
+	functionDataFor[model.IncentiveListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeIncentiveListData),
+	functionDataFor[model.TariffBoundaryRelationListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTariffBoundaryRelationListData),
+	functionDataFor[model.TariffDescriptionListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTariffDescriptionListData),
+	functionDataFor[model.TariffListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTariffListData),
+	functionDataFor[model.TariffOverallConstraintsDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTariffOverallConstraintsData),
+	functionDataFor[model.TariffTierRelationListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTariffTierRelationListData),
+	functionDataFor[model.TierBoundaryDescriptionListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTierBoundaryDescriptionListData),
+	functionDataFor[model.TierBoundaryListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTierBoundaryListData),
+	functionDataFor[model.TierDescriptionListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTierDescriptionListData),
+	functionDataFor[model.TierIncentiveRelationListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTierIncentiveRelationListData),
+	functionDataFor[model.TierListDataType](model.FeatureTypeTypeTariffInformation, model.FunctionTypeTierListData),
+	functionDataFor[model.TaskManagementJobDescriptionListDataType](model.FeatureTypeTypeTaskManagement, model.FunctionTypeTaskManagementJobDescriptionListData),
+	functionDataFor[model.TaskManagementJobListDataType](model.FeatureTypeTypeTaskManagement, model.FunctionTypeTaskManagementJobListData),
+	functionDataFor[model.TaskManagementJobRelationListDataType](model.FeatureTypeTypeTaskManagement, model.FunctionTypeTaskManagementJobRelationListData),
+	functionDataFor[model.TaskManagementOverviewDataType](model.FeatureTypeTypeTaskManagement, model.FunctionTypeTaskManagementOverviewData),
+	functionDataFor[model.ThresholdConstraintsListDataType](model.FeatureTypeTypeThreshold, model.FunctionTypeThresholdConstraintsListData),
+	functionDataFor[model.ThresholdDescriptionListDataType](model.FeatureTypeTypeThreshold, model.FunctionTypeThresholdDescriptionListData),
+	functionDataFor[model.ThresholdListDataType](model.FeatureTypeTypeThreshold, model.FunctionTypeThresholdListData),
+	functionDataFor[model.TimeDistributorDataType](model.FeatureTypeTypeTimeInformation, model.FunctionTypeTimeDistributorData),
+	functionDataFor[model.TimeDistributorEnquiryCallType](model.FeatureTypeTypeTimeInformation, model.FunctionTypeTimeDistributorEnquiryCall),
+	functionDataFor[model.TimeInformationDataType](model.FeatureTypeTypeTimeInformation, model.FunctionTypeTimeInformationData),
+	functionDataFor[model.TimePrecisionDataType](model.FeatureTypeTypeTimeInformation, model.FunctionTypeTimePrecisionData),
+	functionDataFor[model.TimeSeriesDescriptionListDataType](model.FeatureTypeTypeTimeSeries, model.FunctionTypeTimeSeriesDescriptionListData),
+	functionDataFor[model.TimeSeriesConstraintsListDataType](model.FeatureTypeTypeTimeSeries, model.FunctionTypeTimeSeriesConstraintsListData),
+	functionDataFor[model.TimeSeriesListDataType](model.FeatureTypeTypeTimeSeries, model.FunctionTypeTimeSeriesListData),
+	functionDataFor[model.TimeTableConstraintsListDataType](model.FeatureTypeTypeTimeTable, model.FunctionTypeTimeTableConstraintsListData),
+	functionDataFor[model.TimeTableDescriptionListDataType](model.FeatureTypeTypeTimeTable, model.FunctionTypeTimeTableDescriptionListData),
+	functionDataFor[model.TimeTableListDataType](model.FeatureTypeTypeTimeTable, model.FunctionTypeTimeTableListData),
+}
+
+func CreateFunctionData[F any](featureType model.FeatureTypeType) []F {
+	var result []F
+
+	for _, fct := range functionDataTypes {
+		// Some devices use generic for everything (e.g. Vaillant Arotherm heatpump)
+		// or for some things like the SMA HM 2.0 or Elli Wallbox, which uses Generic feature
+		// for Heartbeats, even though that should go into FeatureTypeTypeDeviceDiagnosis
+		// Hence we add everything to the Generic feature, as we don't know what might be needed
+		generic := featureType == model.FeatureTypeTypeGeneric && fct.feature != model.FeatureTypeTypeNodeManagement
+		if fct.feature != featureType && !generic {
+			continue
+		}
+
+		switch any(new(F)).(type) {
+		case *api.FunctionDataCmdInterface:
+			result = append(result, any(fct.cmd()).(F))
+		case *api.FunctionDataInterface:
+			result = append(result, any(fct.data()).(F))
+		default:
+			panic(fmt.Errorf("only FunctionData and FunctionDataCmd are supported"))
+		}
+	}
+
+	// An unknown featureType from a future SPINE version yields no function data.
+	// Per forward-compatibility rules the DUT MUST NOT reject or crash (TC_SPINE_RTS_002).
+	return result
 }
