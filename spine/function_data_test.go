@@ -110,3 +110,28 @@ func TestFunctionData_UpdateDataPartial_Supported(t *testing.T) {
 	ok = sut2.SupportsPartialWrite()
 	assert.False(t, ok)
 }
+
+// a full reply with entries holding a measurementId only, followed by a partial
+// notify with complete identifiers, must not leave two entries for one measurement
+func TestFunctionData_UpdateData_PartialAfterKeyOnlyReply(t *testing.T) {
+	sut := NewFunctionData[model.MeasurementListDataType](model.FunctionTypeMeasurementListData)
+
+	reply := &model.MeasurementListDataType{
+		MeasurementData: []model.MeasurementDataType{
+			{MeasurementId: util.Ptr(model.MeasurementIdType(0)), ValueType: util.Ptr(model.MeasurementValueTypeTypeValue), Value: model.NewScaledNumberType(17)},
+			{MeasurementId: util.Ptr(model.MeasurementIdType(4))},
+		},
+	}
+	_, err := sut.UpdateData(false, true, reply, nil, nil, nil)
+	assert.Nil(t, err)
+
+	notify := &model.MeasurementListDataType{
+		MeasurementData: []model.MeasurementDataType{
+			{MeasurementId: util.Ptr(model.MeasurementIdType(4)), ValueType: util.Ptr(model.MeasurementValueTypeTypeValue), Value: model.NewScaledNumberType(7)},
+		},
+	}
+	_, err = sut.UpdateData(false, true, notify, model.NewFilterTypePartial(), nil, nil)
+	assert.Nil(t, err)
+
+	assert.Equal(t, []model.MeasurementDataType{reply.MeasurementData[0], notify.MeasurementData[0]}, sut.DataCopy().MeasurementData)
+}

@@ -107,6 +107,40 @@ func TestUpdateList_ItemWithSomeIdentifiers(t *testing.T) {
 	assert.Equal(t, newData[0], result[2])
 }
 
+func TestUpdateList_StoredEntryWithSomeIdentifiers(t *testing.T) {
+	// a full reply listing measurementIds only is stored as is
+	existingData := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(0)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(17)},
+		{MeasurementId: util.Ptr(MeasurementIdType(4))},
+		{MeasurementId: util.Ptr(MeasurementIdType(5))},
+	}
+
+	// fully identified items replace the stored entry without data
+	newData := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(4)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(7)},
+		{MeasurementId: util.Ptr(MeasurementIdType(4)), ValueType: util.Ptr(MeasurementValueTypeTypeMaxValue), Value: NewScaledNumberType(9)},
+	}
+	expectedResult := []MeasurementDataType{existingData[0], newData[0], newData[1], existingData[2]}
+
+	result, success := UpdateList(false, existingData, newData, nil, nil, nil)
+	assert.True(t, success)
+	assert.ElementsMatch(t, expectedResult, result)
+
+	// a stored entry with data is kept
+	existingData[1].Value = NewScaledNumberType(5)
+
+	result, success = UpdateList(false, existingData, newData, nil, nil, nil)
+	assert.True(t, success)
+	assert.Len(t, result, 5)
+
+	// a remote write cannot add entries and leaves the stored entry in place
+	existingData[1].Value = nil
+
+	result, success = UpdateList(true, existingData, newData, nil, nil, nil)
+	assert.False(t, success)
+	assert.ElementsMatch(t, existingData, result)
+}
+
 func TestUpdateList_ItemWithNoIdentifier(t *testing.T) {
 	existingData := []TestUpdateData{{Id: util.Ptr(uint(1)), DataItem: util.Ptr(int(1))}, {Id: util.Ptr(uint(2)), DataItem: util.Ptr(int(2))}}
 	newData := []TestUpdateData{{DataItem: util.Ptr(int(3))}}

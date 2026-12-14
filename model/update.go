@@ -253,6 +253,25 @@ func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPa
 	}
 	newData = mergeData
 
+	// STEP 4c: A stored entry with incomplete identifiers and no data (e.g. from a full
+	// reply listing only measurementIds) is a placeholder. Drop it when a new item
+	// carries the same identifiers, the merge would otherwise keep both.
+	// Remote writes cannot add entries, so there is nothing to replace it with.
+	if !remoteWrite {
+		existingData = slices.DeleteFunc(existingData, func(existing T) bool {
+			if HasIdentifiers(existing) || !hasPrimaryKeyOnly(existing) {
+				return false
+			}
+
+			keys := fieldNamesWithEEBusTag(EEBusTagKey, existing)
+			ev := reflect.ValueOf(existing)
+
+			return slices.ContainsFunc(newData, func(item T) bool {
+				return hasIdentifiersOf(keys, ev, reflect.ValueOf(item))
+			})
+		})
+	}
+
 	// STEP 5: Merge new data with existing entries
 	// Combine the filtered new data with existing data using SPINE merge semantics.
 	// This handles key matching, field copying, and maintains data consistency.
@@ -952,10 +971,7 @@ func copyToMatchingData[T any](remoteWrite bool, existingData []T, newData *T) (
 
 	for i := range existingData {
 		ev := reflect.ValueOf(&existingData[i]).Elem()
-		if !slices.ContainsFunc(keys, func(key string) bool {
-			nf, ef := nv.FieldByName(key), ev.FieldByName(key)
-			return !nf.IsNil() && (ef.IsNil() || nf.Elem().Interface() != ef.Elem().Interface())
-		}) {
+		if hasIdentifiersOf(keys, nv, ev) {
 			matched = true
 
 			if remoteWrite && !writeAllowed(existingData[i]) {
@@ -968,6 +984,14 @@ func copyToMatchingData[T any](remoteWrite bool, existingData []T, newData *T) (
 	}
 
 	return matched, success
+}
+
+// hasIdentifiersOf reports whether item has the same value for every identifier set in partial.
+func hasIdentifiersOf(keys []string, partial, item reflect.Value) bool {
+	return !slices.ContainsFunc(keys, func(key string) bool {
+		pf, f := partial.FieldByName(key), item.FieldByName(key)
+		return !pf.IsNil() && (f.IsNil() || pf.Elem().Interface() != f.Elem().Interface())
+	})
 }
 
 // deleteFilteredData executes selective deletion operations based on filter criteria.
