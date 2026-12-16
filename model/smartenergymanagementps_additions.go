@@ -16,6 +16,7 @@ var _ Updater = (*SmartEnergyManagementPsDataType)(nil)
 //   - Key-based matching for sequences (sequenceId)
 //   - Composite key matching for time slot values (slotNumber + valueType)
 //   - "Update all" semantics when keys are missing per SPINE spec
+//   - Delete filters with selectors, applied before a partial filter of the same cmd
 //   - Proper atomicity through persist flag handling
 func (s *SmartEnergyManagementPsDataType) UpdateList(remoteWrite, persist bool, newList any, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) (any, bool) {
 	// Type check
@@ -24,9 +25,26 @@ func (s *SmartEnergyManagementPsDataType) UpdateList(remoteWrite, persist bool, 
 		return s, false
 	}
 
-	// Delete filters not supported for non-list types
+	// SPINE 5.3.4.2/5.3.4.3: apply the delete filter first, then the partial filter of the same cmd
 	if filterDelete != nil {
-		return s, false
+		// a client may only write state and schedule fields (Tables 123/124), never remove entries
+		if remoteWrite {
+			return s, false
+		}
+
+		// always work on a deep copy: earlier shallow data copies share the nested slices
+		target := s.deepCopy()
+		if !target.applyDelete(filterDelete, cmdFunction) {
+			return s, false
+		}
+		if persist {
+			*s = *target
+			target = s
+		}
+		if filterPartial == nil {
+			return target, true
+		}
+		s = target
 	}
 
 	// If no partial filter, do full replacement
@@ -136,6 +154,91 @@ func (s *SmartEnergyManagementPsDataType) applyWithSelectors(
 	}
 
 	return result, true
+}
+
+// applyDelete removes the deepest level selected by the delete filter (value, slot, sequence or
+// alternative, Resource Spec Table 167); <ELEMENTS> are not supported and return false.
+func (s *SmartEnergyManagementPsDataType) applyDelete(filterDelete *FilterType, cmdFunction *FunctionType) bool {
+	filterData, err := filterDelete.Data(cmdFunction)
+	if err != nil {
+		return true
+	}
+	if filterData.Elements != nil {
+		return false
+	}
+
+	// delete without <SELECTORS> or with no known selector value is no Table 6/7 combination: nothing is deleted
+	if filterData.Selector == nil {
+		return true
+	}
+	sel, ok := filterData.Selector.(*SmartEnergyManagementPsDataSelectorsType)
+	if !ok || sel == nil {
+		return false
+	}
+
+	byValue := sel.PowerTimeSlotValue != nil && sel.PowerTimeSlotValue.ValueType != nil
+	// a sequenceId in the slot level selectors selects slots of that sequence, not the sequence
+	bySlot := byValue ||
+		(sel.PowerTimeSlotSchedule != nil && (sel.PowerTimeSlotSchedule.SlotNumber != nil || sel.PowerTimeSlotSchedule.SequenceId != nil)) ||
+		(sel.PowerTimeSlotValue != nil && (sel.PowerTimeSlotValue.SlotNumber != nil || sel.PowerTimeSlotValue.SequenceId != nil))
+	bySeq := bySlot ||
+		(sel.PowerSequenceDescription != nil && sel.PowerSequenceDescription.SequenceId != nil)
+
+	if !bySeq {
+		if sel.AlternativesRelation != nil && sel.AlternativesRelation.AlternativesId != nil {
+			s.Alternatives = withoutMatching(s.Alternatives, func(alt *SmartEnergyManagementPsAlternativesType) bool {
+				return s.altMatchesSel(alt, sel.AlternativesRelation)
+			})
+		}
+		return true
+	}
+
+	for i := range s.Alternatives {
+		alt := &s.Alternatives[i]
+		if !s.altMatchesSel(alt, sel.AlternativesRelation) {
+			continue
+		}
+		if !bySlot {
+			alt.PowerSequence = withoutMatching(alt.PowerSequence, func(seq *SmartEnergyManagementPsPowerSequenceType) bool {
+				return s.seqMatchesSel(seq, sel)
+			})
+			continue
+		}
+		for j := range alt.PowerSequence {
+			seq := &alt.PowerSequence[j]
+			if !s.seqMatchesSel(seq, sel) {
+				continue
+			}
+			if !byValue {
+				seq.PowerTimeSlot = withoutMatching(seq.PowerTimeSlot, func(slot *SmartEnergyManagementPsPowerTimeSlotType) bool {
+					return s.slotMatchesSel(slot, sel)
+				})
+				continue
+			}
+			for k := range seq.PowerTimeSlot {
+				slot := &seq.PowerTimeSlot[k]
+				if slot.ValueList == nil || !s.slotMatchesSel(slot, sel) {
+					continue
+				}
+				slot.ValueList.Value = withoutMatching(slot.ValueList.Value, func(v *PowerTimeSlotValueDataType) bool {
+					return v.ValueType != nil && *v.ValueType == *sel.PowerTimeSlotValue.ValueType
+				})
+			}
+		}
+	}
+
+	return true
+}
+
+// withoutMatching returns a new list without the matching items.
+func withoutMatching[T any](list []T, match func(*T) bool) []T {
+	var result []T
+	for i := range list {
+		if !match(&list[i]) {
+			result = append(result, list[i])
+		}
+	}
+	return result
 }
 
 // altMatchesSel returns true if alt matches the AlternativesRelation selector.
