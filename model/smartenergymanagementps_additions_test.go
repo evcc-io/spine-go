@@ -273,20 +273,195 @@ func TestSmartEnergyManagementPsDataType_UpdateList_MultipleFields(t *testing.T)
 	assert.True(t, *resultData.Alternatives[0].PowerSequence[0].State.SequenceRemoteControllable)
 }
 
-// Test that delete filter returns false (not supported)
-func TestSmartEnergyManagementPsDataType_UpdateList_DeleteNotSupported(t *testing.T) {
-	// Arrange
+func filterDeleteWithSelectors(sel *SmartEnergyManagementPsDataSelectorsType) *FilterType {
+	return &FilterType{
+		CmdControl:                           &CmdControlType{Delete: &ElementTagType{}},
+		SmartEnergyManagementPsDataSelectors: sel,
+	}
+}
+
+func sequenceIds(alt SmartEnergyManagementPsAlternativesType) []PowerSequenceIdType {
+	var ids []PowerSequenceIdType
+	for _, seq := range alt.PowerSequence {
+		ids = append(ids, *seq.Description.SequenceId)
+	}
+	return ids
+}
+
+// OHPCF-006/2: the compressor withdraws its offer with a partial delete by sequenceId
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteSequence(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerSequenceDescription: &PowerSequenceDescriptionListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(11)),
+		},
+	})
+	result, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+
+	require.True(t, success)
+	rd := result.(*SmartEnergyManagementPsDataType)
+	assert.Equal(t, []PowerSequenceIdType{10}, sequenceIds(rd.Alternatives[0]))
+	assert.Equal(t, []PowerSequenceIdType{20, 21}, sequenceIds(rd.Alternatives[1]))
+	assert.Equal(t, []PowerSequenceIdType{10}, sequenceIds(existing.Alternatives[0]), "persist must store the result")
+}
+
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteAlternative(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		AlternativesRelation: &PowerSequenceAlternativesRelationListDataSelectorsType{
+			AlternativesId: util.Ptr(AlternativesIdType(1)),
+		},
+	})
+	result, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+
+	require.True(t, success)
+	rd := result.(*SmartEnergyManagementPsDataType)
+	require.Len(t, rd.Alternatives, 1)
+	assert.Equal(t, AlternativesIdType(2), *rd.Alternatives[0].Relation.AlternativesId)
+}
+
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteTimeSlotAndValue(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	// slot 2 of sequence 20 only
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerTimeSlotSchedule: &PowerTimeSlotScheduleListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(20)),
+			SlotNumber: util.Ptr(PowerTimeSlotNumberType(2)),
+		},
+	})
+	_, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+	require.True(t, success)
+	assert.Len(t, existing.Alternatives[1].PowerSequence[0].PowerTimeSlot, 1)
+	assert.Len(t, existing.Alternatives[1].PowerSequence[1].PowerTimeSlot, 2)
+	assert.Len(t, existing.Alternatives[0].PowerSequence[0].PowerTimeSlot, 2)
+
+	// powerMax values of slot 1 in all sequences
+	del = filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerTimeSlotValue: &PowerTimeSlotValueListDataSelectorsType{
+			SlotNumber: util.Ptr(PowerTimeSlotNumberType(1)),
+			ValueType:  util.Ptr(PowerTimeSlotValueTypeTypePowerMax),
+		},
+	})
+	_, success = existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+	require.True(t, success)
+	for _, alt := range existing.Alternatives {
+		for _, seq := range alt.PowerSequence {
+			values := seq.PowerTimeSlot[0].ValueList.Value
+			require.Len(t, values, 1)
+			assert.Equal(t, PowerTimeSlotValueTypeTypePower, *values[0].ValueType)
+		}
+	}
+}
+
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteNoMatch(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerSequenceDescription: &PowerSequenceDescriptionListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(99)),
+		},
+	})
+	result, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+
+	require.True(t, success)
+	assert.Equal(t, baseExplicitRFEData(), result)
+}
+
+// A delete without selectors selects nothing, a delete with elements is not supported
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteWithoutSelectors(t *testing.T) {
 	existing := createOHPCFStructure()
 
-	// Act - create a delete filter
-	deleteFilter := &FilterType{
-		CmdControl: &CmdControlType{Delete: &ElementTagType{}},
-	}
-	result, success := existing.UpdateList(false, true, existing, nil, deleteFilter, nil)
+	del := &FilterType{CmdControl: &CmdControlType{Delete: &ElementTagType{}}}
+	result, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+	assert.True(t, success)
+	assert.Equal(t, createOHPCFStructure(), result)
 
-	// Assert
+	del.SmartEnergyManagementPsDataElements = &SmartEnergyManagementPsDataElementsType{}
+	result, success = existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+	assert.False(t, success)
+	assert.Equal(t, createOHPCFStructure(), result)
+}
+
+// SPINE 5.3.4.2: the delete filter is applied first, then the partial filter
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteThenPartial(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerSequenceDescription: &PowerSequenceDescriptionListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(10)),
+		},
+	})
+	// announce a replacement sequence 12 in alternative 1
+	update := &SmartEnergyManagementPsDataType{
+		Alternatives: []SmartEnergyManagementPsAlternativesType{{
+			Relation: &SmartEnergyManagementPsAlternativesRelationType{
+				AlternativesId: util.Ptr(AlternativesIdType(1)),
+			},
+			PowerSequence: []SmartEnergyManagementPsPowerSequenceType{{
+				Description: &PowerSequenceDescriptionDataType{SequenceId: util.Ptr(PowerSequenceIdType(12))},
+				State:       &PowerSequenceStateDataType{State: util.Ptr(PowerSequenceStateTypeScheduled)},
+			}},
+		}},
+	}
+	result, success := existing.UpdateList(false, true, update, NewFilterTypePartial(), del, nil)
+
+	require.True(t, success)
+	rd := result.(*SmartEnergyManagementPsDataType)
+	assert.Equal(t, []PowerSequenceIdType{11, 12}, sequenceIds(rd.Alternatives[0]))
+	assert.Equal(t, []PowerSequenceIdType{11, 12}, sequenceIds(existing.Alternatives[0]))
+}
+
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteNoPersist(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		AlternativesRelation: &PowerSequenceAlternativesRelationListDataSelectorsType{
+			AlternativesId: util.Ptr(AlternativesIdType(2)),
+		},
+	})
+	update := &SmartEnergyManagementPsDataType{
+		Alternatives: []SmartEnergyManagementPsAlternativesType{{
+			PowerSequence: []SmartEnergyManagementPsPowerSequenceType{{
+				State: &PowerSequenceStateDataType{State: util.Ptr(PowerSequenceStateTypeScheduled)},
+			}},
+		}},
+	}
+
+	// delete only
+	result, success := existing.UpdateList(false, false, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+	require.True(t, success)
+	assert.Len(t, result.(*SmartEnergyManagementPsDataType).Alternatives, 1)
+	assert.Equal(t, baseExplicitRFEData(), existing)
+
+	// delete and partial
+	result, success = existing.UpdateList(false, false, update, NewFilterTypePartial(), del, nil)
+	require.True(t, success)
+	rd := result.(*SmartEnergyManagementPsDataType)
+	require.Len(t, rd.Alternatives, 1)
+	assert.Equal(t, PowerSequenceStateTypeScheduled, *rd.Alternatives[0].PowerSequence[0].State.State)
+	assert.Equal(t, baseExplicitRFEData(), existing)
+}
+
+// A client may only write state and schedule fields, removing entries is rejected
+func TestSmartEnergyManagementPsDataType_UpdateList_RemoteWriteDeleteRejected(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerSequenceDescription: &PowerSequenceDescriptionListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(10)),
+		},
+	})
+	result, success := existing.UpdateList(true, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
 	assert.False(t, success)
 	assert.Equal(t, existing, result)
+
+	result, success = existing.UpdateList(true, true, &SmartEnergyManagementPsDataType{}, NewFilterTypePartial(), del, nil)
+	assert.False(t, success)
+	assert.Equal(t, existing, result)
+	assert.Equal(t, baseExplicitRFEData(), existing)
 }
 
 // PHASE 2 NOTIFICATION SUPPORT TESTS
