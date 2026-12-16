@@ -32,12 +32,14 @@ func (s *SmartEnergyManagementPsDataType) UpdateList(remoteWrite, persist bool, 
 			return s, false
 		}
 
-		target := s
-		if !persist {
-			target = s.deepCopy()
-		}
+		// always work on a deep copy: earlier shallow data copies share the nested slices
+		target := s.deepCopy()
 		if !target.applyDelete(filterDelete, cmdFunction) {
 			return s, false
+		}
+		if persist {
+			*s = *target
+			target = s
 		}
 		if filterPartial == nil {
 			return target, true
@@ -166,19 +168,21 @@ func (s *SmartEnergyManagementPsDataType) applyDelete(filterDelete *FilterType, 
 	}
 
 	// delete without <SELECTORS> or with no known selector value is no Table 6/7 combination: nothing is deleted
-	sel, _ := filterData.Selector.(*SmartEnergyManagementPsDataSelectorsType)
-	if sel == nil {
+	if filterData.Selector == nil {
 		return true
+	}
+	sel, ok := filterData.Selector.(*SmartEnergyManagementPsDataSelectorsType)
+	if !ok || sel == nil {
+		return false
 	}
 
 	byValue := sel.PowerTimeSlotValue != nil && sel.PowerTimeSlotValue.ValueType != nil
+	// a sequenceId in the slot level selectors selects slots of that sequence, not the sequence
 	bySlot := byValue ||
-		(sel.PowerTimeSlotSchedule != nil && sel.PowerTimeSlotSchedule.SlotNumber != nil) ||
-		(sel.PowerTimeSlotValue != nil && sel.PowerTimeSlotValue.SlotNumber != nil)
+		(sel.PowerTimeSlotSchedule != nil && (sel.PowerTimeSlotSchedule.SlotNumber != nil || sel.PowerTimeSlotSchedule.SequenceId != nil)) ||
+		(sel.PowerTimeSlotValue != nil && (sel.PowerTimeSlotValue.SlotNumber != nil || sel.PowerTimeSlotValue.SequenceId != nil))
 	bySeq := bySlot ||
-		(sel.PowerSequenceDescription != nil && sel.PowerSequenceDescription.SequenceId != nil) ||
-		(sel.PowerTimeSlotSchedule != nil && sel.PowerTimeSlotSchedule.SequenceId != nil) ||
-		(sel.PowerTimeSlotValue != nil && sel.PowerTimeSlotValue.SequenceId != nil)
+		(sel.PowerSequenceDescription != nil && sel.PowerSequenceDescription.SequenceId != nil)
 
 	if !bySeq {
 		if sel.AlternativesRelation != nil && sel.AlternativesRelation.AlternativesId != nil {
@@ -226,8 +230,7 @@ func (s *SmartEnergyManagementPsDataType) applyDelete(filterDelete *FilterType, 
 	return true
 }
 
-// withoutMatching returns a new list without the matching items; the backing array of
-// list stays untouched as earlier data copies may share it.
+// withoutMatching returns a new list without the matching items.
 func withoutMatching[T any](list []T, match func(*T) bool) []T {
 	var result []T
 	for i := range list {

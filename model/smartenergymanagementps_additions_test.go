@@ -385,6 +385,56 @@ func TestSmartEnergyManagementPsDataType_UpdateList_DeleteWithoutSelectors(t *te
 	assert.Equal(t, createOHPCFStructure(), result)
 }
 
+// a sequenceId in a slot level selector deletes the slots, not the sequence
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteSlotsOfSequence(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerTimeSlotSchedule: &PowerTimeSlotScheduleListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(20)),
+		},
+	})
+	result, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+
+	require.True(t, success)
+	rd := result.(*SmartEnergyManagementPsDataType)
+	assert.Equal(t, []PowerSequenceIdType{20, 21}, sequenceIds(rd.Alternatives[1]))
+	assert.Empty(t, rd.Alternatives[1].PowerSequence[0].PowerTimeSlot)
+	assert.NotEmpty(t, rd.Alternatives[1].PowerSequence[1].PowerTimeSlot)
+}
+
+// a delete with selectors of another function is malformed and rejected
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteForeignSelectors(t *testing.T) {
+	existing := baseExplicitRFEData()
+
+	del := &FilterType{
+		CmdControl: &CmdControlType{Delete: &ElementTagType{}},
+		PowerSequenceDescriptionListDataSelectors: &PowerSequenceDescriptionListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(10)),
+		},
+	}
+	_, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+	assert.False(t, success)
+	assert.Equal(t, baseExplicitRFEData(), existing)
+}
+
+// persist must not change shallow copies taken earlier (FunctionData.DataCopy)
+func TestSmartEnergyManagementPsDataType_UpdateList_DeleteKeepsShallowCopy(t *testing.T) {
+	existing := baseExplicitRFEData()
+	snapshot := *existing
+
+	del := filterDeleteWithSelectors(&SmartEnergyManagementPsDataSelectorsType{
+		PowerSequenceDescription: &PowerSequenceDescriptionListDataSelectorsType{
+			SequenceId: util.Ptr(PowerSequenceIdType(11)),
+		},
+	})
+	_, success := existing.UpdateList(false, true, &SmartEnergyManagementPsDataType{}, nil, del, nil)
+
+	require.True(t, success)
+	assert.Equal(t, []PowerSequenceIdType{10}, sequenceIds(existing.Alternatives[0]))
+	assert.Equal(t, []PowerSequenceIdType{10, 11}, sequenceIds(snapshot.Alternatives[0]))
+}
+
 // SPINE 5.3.4.2: the delete filter is applied first, then the partial filter
 func TestSmartEnergyManagementPsDataType_UpdateList_DeleteThenPartial(t *testing.T) {
 	existing := baseExplicitRFEData()
